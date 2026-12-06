@@ -1,5 +1,7 @@
 from logging import getLogger
 
+from django.db.models import Q
+
 from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiParameter, extend_schema_view
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -39,7 +41,10 @@ class ProductChatAPIView(PaginationMixin, APIView):
             return Response({"error": "Product not found."}, status=404)
 
         try:
-            messages = Message.objects.filter(product_id=product.product_id).select_related("sender", "recipient").order_by("-id")
+            messages = Message.objects.filter(
+                Q(sender=request.user) | Q(recipient=request.user),
+                product_id=product.product_id,
+            ).select_related("sender", "recipient").order_by("-id")
             paginator = self.pagination_class()
             paginated_messages = paginator.paginate_queryset(messages, request)
             messages_data = [
