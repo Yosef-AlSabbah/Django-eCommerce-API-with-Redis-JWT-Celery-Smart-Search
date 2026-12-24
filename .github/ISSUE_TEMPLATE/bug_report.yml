@@ -1,0 +1,50 @@
+name: Bug report
+description: Something does not work as documented or expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report this.
+        **Is it a security problem?** Then do not open an issue; use the private report form instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The request (method, path, body) and the response help the most. Remove tokens and personal data.
+      placeholder: |
+        1. POST /api/v1/cart/add/<product_id>/ with {"quantity": 2}
+        2. GET /api/v1/cart/
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: The relevant part of `docker compose logs web`, without secrets.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit you are running (`git rev-parse --short HEAD`).
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you run the project?
+      options:
+        - Docker Compose
+        - Locally, without Docker
+        - Another deployment
+    validations:
+      required: true
