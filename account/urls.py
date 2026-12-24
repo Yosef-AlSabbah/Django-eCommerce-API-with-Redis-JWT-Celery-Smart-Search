@@ -16,11 +16,11 @@ from .views import (
 app_name = 'auth'
 
 # Define actions for UserViewSet
-user_create = UserViewSet.as_view({'post': 'create'})
-user_activate = UserViewSet.as_view({'post': 'activation'})
-user_set_password = UserViewSet.as_view({'post': 'set_password'})
-user_reset_password = UserViewSet.as_view({'post': 'reset_password'})
-user_reset_password_confirm = UserViewSet.as_view({'post': 'reset_password_confirm'})
+user_create = UserViewSet.as_view({'post': 'create'}, throttle_scope='register')
+user_activate = UserViewSet.as_view({'post': 'activation'}, throttle_scope='login')
+user_set_password = UserViewSet.as_view({'post': 'set_password'}, throttle_scope='login')
+user_reset_password = UserViewSet.as_view({'post': 'reset_password'}, throttle_scope='email')
+user_reset_password_confirm = UserViewSet.as_view({'post': 'reset_password_confirm'}, throttle_scope='login')
 
 urlpatterns = [
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ AUTHENTICATION URLS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -32,7 +32,7 @@ urlpatterns = [
     # Set password
     path('set-password/', user_set_password, name='set_password'),
     # Reset password
-    path('reset-password/', UserViewSet.as_view({'post': 'reset_password'}), name='reset_password'),
+    path('reset-password/', user_reset_password, name='reset_password'),
     # Confirm password reset
     path('reset-password-confirm/', user_reset_password_confirm, name='reset_password_confirm'),
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ USER Authentication URLS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

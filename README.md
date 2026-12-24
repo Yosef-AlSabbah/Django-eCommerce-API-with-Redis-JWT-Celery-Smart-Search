@@ -159,6 +159,14 @@ curl -c cookies.txt -b cookies.txt http://localhost/api/v1/orders/ \
   -H "Content-Type: application/json" -d '{"address_id": 1}'
 ```
 
+Chat over a WebSocket, signed in with the same token:
+
+```js
+const socket = new WebSocket('ws://localhost/ws/chat/room/<product_id>/', ['bearer', accessToken]);
+socket.onmessage = (event) => console.log(JSON.parse(event.data));
+socket.onopen = () => socket.send(JSON.stringify({ message: 'Is this still available?' }));
+```
+
 Errors have the same shape everywhere, with details in `errors` when a field is wrong:
 
 ```json
@@ -177,12 +185,14 @@ all of them. The ones that matter first:
 | `ALLOWED_HOSTS` | Host names the site answers to |
 | `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` | Origins of your browser clients |
 | `DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL` | Connections to PostgreSQL and Redis |
+| `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | Lifetime of tokens |
+| `THROTTLE_ANON`, `THROTTLE_USER`, `NUM_PROXIES` | Request limits, and how clients are recognised behind proxies |
 | `EMAIL_URL`, `DEFAULT_FROM_EMAIL` | How e-mail is sent, and from whom |
 | `USE_HTTPS`, `BEHIND_PROXY` | HTTPS behaviour in production |
 | `TAX_RATE`, `SHIPPING_FLAT_RATE` | Tax as a fraction of the subtotal, and shipping cost without a quote |
 | `ZIBAL_MERCHANT_ID` | Payments with Zibal |
 | `POSTEX_API_KEY` | Shipments with Postex |
-| `SMS_IR_API_KEY`, `SMS_IR_OTP_TEMPLATE_ID` | One-time codes with SMS.ir |
+| `SMS_IR_API_KEY`, `SMS_IR_OTP_TEMPLATE_ID` | One-time codes with SMS.ir. In development they are printed to the log without a key |
 | `GOOGLE_OAUTH2_KEY`, `GOOGLE_OAUTH2_SECRET` | Sign-in with Google |
 
 The integrations are optional. Without their keys, the rest of the API works.

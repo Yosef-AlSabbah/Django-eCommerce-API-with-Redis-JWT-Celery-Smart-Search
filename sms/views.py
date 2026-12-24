@@ -1,68 +1,92 @@
-import secrets
-from datetime import timedelta
-
-from django.contrib.auth import get_user_model
-from django.utils import timezone
-from rest_framework import status
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers, status
+from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from ecommerce_api.core.api_standard_response import ApiResponse
 
-from .models import OTPCode
-from .providers import SmsIrProvider
+from .services import CodeNotSent, OTPError, send_code, verify_code
 
-User = get_user_model()
+
+class RequestOTPSerializer(serializers.Serializer):
+    phone = serializers.CharField()
+
+
+class VerifyOTPSerializer(RequestOTPSerializer):
+    code = serializers.CharField()
 
 
 class RequestOTP(APIView):
+    """Send a one-time code to a phone number."""
+
+    # No authentication, so that an expired token does not stop anyone from signing in again.
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = 'otp_request'
+
+    @extend_schema(
+        tags=['User Authentication'],
+        request=RequestOTPSerializer,
+        responses={
+            200: OpenApiResponse(description='The code was sent.'),
+            400: OpenApiResponse(description='The phone number is missing or invalid.'),
+            429: OpenApiResponse(description='Too many codes were requested.'),
+        },
+    )
     def post(self, request):
         phone = request.data.get('phone')
         if not phone:
-            return ApiResponse.error(message='Phone number is required', status_code=status.HTTP_400_BAD_REQUEST)
+            return self.error('Phone number is required')
+        try:
+            send_code(phone)
+        except CodeNotSent as error:
+            return self.error(str(error), status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except OTPError as error:
+            return self.error(str(error))
+        return self.sent()
 
-        code = str(secrets.randbelow(900000) + 100000)
-        expires_at = timezone.now() + timedelta(minutes=5)
-        OTPCode.objects.create(phone=phone, code=code, expires_at=expires_at)
+    def error(self, message, status_code=status.HTTP_400_BAD_REQUEST):
+        return ApiResponse.error(message=message, status_code=status_code)
 
-        provider = SmsIrProvider()
-        # You should get the template ID from settings
-        from django.conf import settings
-
-        template_id = settings.SMS_IR_OTP_TEMPLATE_ID
-        response = provider.send_otp(phone, code, template_id)
-
-        if response.get('error'):
-            return ApiResponse.error(message='Failed to send OTP', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-        return ApiResponse.success(message='OTP sent successfully', status_code=status.HTTP_200_OK)
+    def sent(self):
+        return ApiResponse.success(message='OTP sent successfully')
 
 
 class VerifyOTP(APIView):
+    """Exchange a one-time code for a pair of tokens."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = 'otp_verify'
+
+    @extend_schema(
+        tags=['User Authentication'],
+        request=VerifyOTPSerializer,
+        responses={
+            200: OpenApiResponse(description='Access and refresh token.'),
+            400: OpenApiResponse(description='The code is wrong or expired.'),
+        },
+    )
     def post(self, request):
         phone = request.data.get('phone')
         code = request.data.get('code')
         if not phone or not code:
-            return ApiResponse.error(message='Phone and code are required', status_code=status.HTTP_400_BAD_REQUEST)
-
+            return self.error('Phone and code are required')
         try:
-            otp = OTPCode.objects.get(phone=phone, code=code, used=False, expires_at__gte=timezone.now())
-        except OTPCode.DoesNotExist:
-            return ApiResponse.error(message='Invalid or expired OTP', status_code=status.HTTP_400_BAD_REQUEST)
-
-        otp.used = True
-        otp.save()
-
-        user, created = User.objects.get_or_create(phone_number=phone)
-        if created:
-            # You might want to set a dummy email or handle user creation more gracefully
-            user.email = f'{phone}@example.com'
-            user.set_unusable_password()
-            user.save()
-
+            user = verify_code(phone, code)
+        except OTPError as error:
+            return self.error(self.describe(error))
         refresh = RefreshToken.for_user(user)
-        data = {
-            'refresh': str(refresh),
-            'access': str(refresh.access_token),
-        }
+        return self.tokens({'refresh': str(refresh), 'access': str(refresh.access_token)})
+
+    def describe(self, error):
+        # This endpoint has always used one message for both cases.
+        message = str(error)
+        return 'Invalid or expired OTP' if message in ('Invalid OTP', 'OTP has expired') else message
+
+    def error(self, message):
+        return ApiResponse.error(message=message, status_code=status.HTTP_400_BAD_REQUEST)
+
+    def tokens(self, data):
         return ApiResponse.success(data=data, message='OTP verified successfully')

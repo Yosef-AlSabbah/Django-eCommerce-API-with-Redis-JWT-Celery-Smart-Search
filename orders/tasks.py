@@ -12,7 +12,7 @@ def send_order_confirmation_email(order_id):
     successfully created.
     """
     order = Order.objects.get(order_id=order_id)
-    if not order.user or not order.user.email:
+    if not order.user or not order.user.has_real_email:
         return 0
     subject = f'Order nr. {order.order_id}'
     message = (

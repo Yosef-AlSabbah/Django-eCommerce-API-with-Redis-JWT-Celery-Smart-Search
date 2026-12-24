@@ -44,7 +44,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         self.room_group_name = self.group_name_for(self.user.pk)
         await self.channel_layer.group_add(self.room_group_name, self.channel_name)
-        await self.accept()
+        await self.accept(subprotocol=self.scope.get('accepted_subprotocol'))
 
     async def disconnect(self, close_code):
         """Leave the group. Nothing was joined if the connection was refused."""

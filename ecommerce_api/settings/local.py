@@ -16,6 +16,10 @@ CORS_ALLOWED_ORIGINS = env.list(
     ],
 )
 
+# Without a key, print text messages instead of sending them.
+if not SMS_IR_API_KEY:
+    SMS_PROVIDER = env('SMS_PROVIDER', default='sms.providers.ConsoleSmsProvider')
+
 # Development tools are used only when requirements-dev.txt is installed.
 if find_spec('debug_toolbar'):
     INSTALLED_APPS += ['debug_toolbar']

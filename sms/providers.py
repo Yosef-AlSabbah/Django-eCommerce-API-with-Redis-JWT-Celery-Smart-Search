@@ -10,6 +10,13 @@ REQUEST_TIMEOUT = 10  # seconds
 
 
 class SmsProvider(ABC):
+    """
+    Sends text messages. The setting SMS_PROVIDER names the class that is used.
+
+    Both methods return a dictionary with `status` 1 on success, or with `error`.
+    Do not log codes or phone numbers.
+    """
+
     @abstractmethod
     def send_otp(self, phone, code, template_id):
         pass
@@ -17,6 +24,17 @@ class SmsProvider(ABC):
     @abstractmethod
     def send_text(self, phone, message):
         pass
+
+
+class ConsoleSmsProvider(SmsProvider):
+    """Print messages instead of sending them. For development only."""
+
+    def send_otp(self, phone, code, template_id):
+        return self.send_text(phone, f'Your code is {code}')
+
+    def send_text(self, phone, message):
+        print(f'SMS to {phone}: {message}', flush=True)
+        return {'status': 1}
 
 
 class SmsIrProvider(SmsProvider):
@@ -41,14 +59,12 @@ class SmsIrProvider(SmsProvider):
                 {'name': 'CODE', 'value': str(code)},
             ],
         }
-        logger.info(f"Sending OTP to {phone} via sms.ir: {data}")
         try:
             response = requests.post(f'{self.api_url}/send/verify', json=data, headers=headers, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
-            logger.info(f"sms.ir OTP response for {phone}: {response.json()}")
             return response.json()
         except requests.exceptions.RequestException as e:
-            logger.error(f"Error sending OTP to {phone} via sms.ir: {e}")
+            logger.error('SMS.ir could not send a one-time code: %s', e)
             return {'error': str(e)}
 
     def send_text(self, phone, message):
@@ -57,14 +73,12 @@ class SmsIrProvider(SmsProvider):
             'messageText': message,
             'mobiles': [phone],
         }
-        logger.info(f"Sending text message to {phone} via sms.ir: {data}")
         try:
             response = requests.post(
                 f'{self.api_url}/send/bulk', json=data, headers=self._get_headers(), timeout=REQUEST_TIMEOUT
             )
             response.raise_for_status()
-            logger.info(f"sms.ir text message response for {phone}: {response.json()}")
             return response.json()
         except requests.exceptions.RequestException as e:
-            logger.error(f"Error sending text message to {phone} via sms.ir: {e}")
+            logger.error('SMS.ir could not send a message: %s', e)
             return {'error': str(e)}

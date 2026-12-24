@@ -31,6 +31,10 @@ class ApiResponseRenderer(renderers.JSONRenderer):
         # Extract the response object from the renderer context
         response = renderer_context.get('response', None) if renderer_context else None
 
+        # These answers never have a body (RFC 9110).
+        if response is not None and response.status_code in (204, 205, 304):
+            return b''
+
         # If data already has the expected keys, assume it's been wrapped
         if isinstance(data, dict) and "success" in data and "message" in data:
             return super().render(data, accepted_media_type, renderer_context)
