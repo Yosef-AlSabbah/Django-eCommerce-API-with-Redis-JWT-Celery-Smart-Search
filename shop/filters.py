@@ -1,4 +1,4 @@
-from django_filters import FilterSet
+from django_filters import CharFilter, FilterSet
 from rest_framework.filters import BaseFilterBackend
 
 from .models import Product
@@ -11,6 +11,16 @@ class ProductFilter(FilterSet):
     This filter allows filtering products based on various fields such as
     name, description, price, stock, category, and tags.
     """
+
+    category = CharFilter(field_name='category__slug')
+    tag = CharFilter(field_name='tags__slug')
+
+    def filter_queryset(self, queryset):
+        queryset = super().filter_queryset(queryset)
+        if any(value for name, value in self.form.cleaned_data.items() if name.startswith('tag')):
+            # A product with several matching tags is still one product.
+            queryset = queryset.distinct()
+        return queryset
 
     class Meta:
         model = Product
@@ -27,10 +37,12 @@ class ProductFilter(FilterSet):
 
 class InStockFilterBackend(BaseFilterBackend):
     """
-    Custom filter to only show products that are in stock.
+    Leave sold-out products out of lists. They can still be opened, and their owner can restock them.
     """
 
     def filter_queryset(self, request, queryset, view):
+        if view.detail:
+            return queryset
         return queryset.filter(stock__gt=0)
 
 

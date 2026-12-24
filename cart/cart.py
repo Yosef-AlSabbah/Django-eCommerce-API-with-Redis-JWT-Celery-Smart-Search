@@ -29,9 +29,7 @@ class Cart:
     def products(self):
         """The products in the cart by id. Products that were deleted in the meantime are left out."""
         if self._products is None:
-            products = Product.objects.filter(product_id__in=self.cart.keys()).prefetch_related(
-                'category__attributes', 'tags', 'attributes__attribute'
-            )
+            products = Product.objects.with_details().filter(product_id__in=self.cart.keys())
             self._products = {str(product.product_id): product for product in products}
         return self._products
 

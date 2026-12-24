@@ -1,62 +1,45 @@
-import redis
-from django.conf import settings
+from django.core.cache import cache
+from django.db.models import Count
 
 from .models import Product
 
-# connect to redis
-r = redis.from_url(settings.REDIS_URL)
+CACHE_SECONDS = 60 * 60
 
 
 class Recommender:
-    def get_product_key(self, id):
-        return f'product:{id}:purchased_with'
+    """
+    Suggest products that were bought together with others.
 
-    def products_bought(self, products):
-        product_ids = [p.id for p in products]
-        for product_id in product_ids:
-            for with_id in product_ids:
-                # get the other products bought with each product
-                if product_id != with_id:
-                    # increment score for product purchased together
-                    r.zincrby(self.get_product_key(product_id), 1, with_id)
+    The orders in the database are the only source, so there is nothing to keep in sync. Results are
+    cached because popular products appear in many orders.
+    """
 
     def suggest_products_for(self, products, max_results=6):
-        product_ids = [str(p.product_id) for p in products]
-        if len(products) == 1:
-            # only 1 product
-            suggestions = r.zrange(self.get_product_key(product_ids[0]), 0, -1, desc=True)[:max_results]
-        else:
-            # generate a temporary key
-            flat_ids = ''.join([str(id) for id in product_ids])
-            tmp_key = f'tmp_{flat_ids}'
-            # multiple products, combine scores of all products
-            # store the resulting sorted set in a temporary key
-            keys = [self.get_product_key(id) for id in product_ids]
-            r.zunionstore(tmp_key, keys)
-            # remove ids for the products the recommendation is for
-            r.zrem(tmp_key, *product_ids)
-            # get the product ids by their score, descendant sort
-            suggestions = r.zrange(tmp_key, 0, -1, desc=True)[:max_results]
-            # remove the temporary key
-            r.delete(tmp_key)
-        suggested_products_ids = [str(id) for id in suggestions]
-        # get suggested products and sort by order of appearance
-        suggested_products = list(Product.objects.filter(product_id__in=suggested_products_ids))
-        suggested_products.sort(key=lambda x: suggested_products_ids.index(x.product_id))
-        return suggested_products
+        """Return products that are in stock, the ones bought together most often first."""
+        product_ids = sorted(str(product.product_id) for product in products)
+        if not product_ids:
+            return []
 
-    #
-    # def suggest_for_user(self, user, max_results=100):
-    #     """
-    #     Suggest products for the logged-in user based on their previous purchases.
-    #     """
-    #     # Get the products purchased by the user
-    #     purchased_products = Product.objects.filter(
-    #         order__user=user
-    #     ).distinct()  # Assuming an `Order` model exists with a `user` field
-    #
-    #     if not purchased_products.exists():
-    #         return []  # Return an empty list if no purchases are found
-    #
-    #     # Use the existing recommendation logic
-    #     return self.suggest_products_for(purchased_products, max_results=max_results)
+        suggested_ids = self.get_bought_together(product_ids)
+        found = Product.objects.with_details().filter(stock__gt=0).in_bulk(suggested_ids)
+        return [found[product_id] for product_id in suggested_ids if product_id in found][:max_results]
+
+    def get_bought_together(self, product_ids, limit=50):
+        from orders.models import Order, OrderItem
+
+        # Long lists make long keys, so only single products are cached.
+        cache_key = f'bought_together:{product_ids[0]}' if len(product_ids) == 1 else None
+        suggested_ids = cache.get(cache_key) if cache_key else None
+        if suggested_ids is None:
+            orders = Order.objects.filter(status__in=Order.PAID_STATUSES, items__product__in=product_ids)
+            suggested_ids = list(
+                OrderItem.objects.filter(order__in=orders, product__isnull=False)
+                .exclude(product__in=product_ids)
+                .values('product')
+                .annotate(times=Count('order', distinct=True))
+                .order_by('-times', 'product')
+                .values_list('product', flat=True)[:limit]
+            )
+            if cache_key:
+                cache.set(cache_key, suggested_ids, CACHE_SECONDS)
+        return suggested_ids

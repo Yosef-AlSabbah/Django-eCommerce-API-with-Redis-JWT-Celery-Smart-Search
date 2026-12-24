@@ -47,6 +47,8 @@ All notable changes to this project are documented in this file. The format is b
   `SMS_IR_API_KEY` is set.
 - `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS`, `THROTTLE_ANON`, `THROTTLE_USER`, `THROTTLE_LOGIN` and
   `NUM_PROXIES` settings.
+- Filters `category` and `tag` for products. The API documentation already listed them.
+- Attributes and reviews in the admin site.
 
 ### Fixed
 
@@ -86,6 +88,18 @@ All notable changes to this project are documented in this file. The format is b
 - Malformed search requests over the WebSocket get an answer instead of closing the connection.
 - Error responses keep their `Retry-After` and `WWW-Authenticate` headers.
 - A page of the chat history that does not exist gives 404 instead of 500.
+- Sold-out products can be opened, and their owner can restock them. Both gave 404. Lists still leave
+  them out.
+- Changes of products and categories, and new reviews, are visible at once. They could be up to a week
+  late, and every page of the category list showed the first one.
+- `ordering` works together with `search`.
+- Customers can review a product after the order was sent, not only while it is marked as paid. A second
+  review gives a clear error instead of a server error.
+- Recommendations work. They now come from the orders in the database: products bought together come
+  first, then others with the same category or tags. Sold-out products are left out.
+- Filtering by part of a tag no longer lists a product more than once.
+- Long product names and category names that already exist no longer end in a server error.
+- Lists of products need the same few database queries for any number of products.
 
 ### Changed
 
@@ -117,6 +131,7 @@ All notable changes to this project are documented in this file. The format is b
 - The cart no longer sends its session key in an `X-Session-ID` header. The cookie contains it.
 - Staff need the permissions of Django to change users in the admin site.
 - Responses with status 204 and 205 have no body.
+- Pages of single products no longer send a `Cache-Control` header that made browsers keep them for an hour.
 
 ### Removed
 
