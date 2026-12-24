@@ -6,69 +6,38 @@ on:
   pull_request:
     branches: [ "master" ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: [3.13.3]
 
-    services:
-      database:
-        image: postgres:17.4
-        env:
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-        ports:
-          - 5432:5432
-      cache:
-        image: redis:7.4.2
-        ports:
-          - 6379:6379
-
-      rabbitmq:
-        image: rabbitmq:3-management
-        env:
-          RABBITMQ_DEFAULT_USER: ${{ secrets.RABBITMQ_USER }}
-          RABBITMQ_DEFAULT_PASS: ${{ secrets.RABBITMQ_PASSWORD }}
-        ports:
-          - 15672:15672
-          - 5672:5672
+    # Throwaway values: the tests use SQLite and in-memory backends, so no secrets are needed
+    # and pull requests from forks run exactly the same checks.
+    env:
+      DJANGO_SETTINGS_MODULE: ecommerce_api.settings.test
+      SECRET_KEY: not-a-secret
+      DATABASE_URL: sqlite://:memory:
+      REDIS_URL: redis://localhost:6379/1
+      CELERY_BROKER_URL: memory://
+      CELERY_RESULT_BACKEND: cache+memory://
+      EMAIL_URL: dummymail://
+      GOOGLE_OAUTH2_KEY: unused
+      GOOGLE_OAUTH2_SECRET: unused
+      DOMAIN: localhost:8000
+      SITE_NAME: Hypex
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
-      with:
-        python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
 
-    - name: Install Dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y build-essential python3-dev
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
 
-    - name: Run Tests
-      env:
-        DOMAIN: localhost:8000
-        SITE_NAME: "Luqta eCommerce"
-        POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-        POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-        POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-        DB_HOST: localhost
-        DB_PORT: 5432
-        REDIS_HOST: localhost
-        REDIS_PORT: 6379
-        EMAIL_HOST_USER: ${{ secrets.EMAIL_HOST_USER }}
-        EMAIL_HOST_PASSWORD: ${{ secrets.EMAIL_HOST_PASSWORD }}
-        DEFAULT_FROM_EMAIL: "Hypex Store <${{ secrets.EMAIL_HOST_USER }}>"
-        GOOGLE_OAUTH2_KEY: ${{ secrets.GOOGLE_OAUTH2_KEY }}
-        GOOGLE_OAUTH2_SECRET: ${{ secrets.GOOGLE_OAUTH2_SECRET }}
-        RABBITMQ_DEFAULT_USER: ${{ secrets.RABBITMQ_DEFAULT_USER }}
-        RABBITMQ_DEFAULT_PASS: ${{ secrets.RABBITMQ_DEFAULT_PASS }}
-        RABBITMQ_HOST: ${{ secrets.RABBITMQ_HOST }}
-      run: |
-        python manage.py test
+      - name: Run tests
+        run: python manage.py test
