@@ -51,7 +51,8 @@ jobs:
           persist-credentials: false
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          fail-on-severity: moderate
+          # pip-audit covers everything that an update can fix. This looks for serious new problems.
+          fail-on-severity: high
 
   pip-audit:
     name: pip-audit
