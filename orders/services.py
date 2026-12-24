@@ -4,8 +4,9 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -153,14 +154,15 @@ def cancel_unpaid_orders():
     if not settings.UNPAID_ORDER_HOURS:
         return 0
     now = timezone.now()
-    # Somebody may be on the payment page right now.
+    deadline = now - timedelta(hours=settings.UNPAID_ORDER_HOURS)
+    # Somebody may be on the payment page right now. Starting new payments cannot keep an order forever.
     paying = Payment.objects.filter(
         order=OuterRef('pk'), status=Payment.Status.PENDING, created__gt=now - timedelta(hours=1)
     )
     unpaid = Order.objects.filter(
-        ~Exists(paying),
+        ~Exists(paying) | Q(order_date__lt=deadline - timedelta(hours=2)),
         status=Order.Status.PENDING,
-        order_date__lt=now - timedelta(hours=settings.UNPAID_ORDER_HOURS),
+        order_date__lt=deadline,
     ).exclude(payment_status=Order.PaymentStatus.SUCCESS)
 
     canceled = 0
@@ -172,6 +174,17 @@ def cancel_unpaid_orders():
                 change_status(order, Order.Status.CANCELED, note='Not paid in time')
                 canceled += 1
     return canceled
+
+
+def check_unpaid_orders(user):
+    """Unpaid orders keep items away from other customers, so nobody can have many of them."""
+    if not settings.MAX_UNPAID_ORDERS or user.is_staff:
+        return
+    # Locked, so that concurrent requests are counted one after the other.
+    get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
+    unpaid = Order.objects.filter(user=user, status=Order.Status.PENDING)
+    if unpaid.count() >= settings.MAX_UNPAID_ORDERS:
+        raise ValidationError('You have too many unpaid orders. Please pay or cancel them first.')
 
 
 def use_coupon(coupon, subtotal):
@@ -190,6 +203,7 @@ def create_order(user, cart, address, coupon=None, idempotency_key=None):
     quantities = {item['product'].pk: item['quantity'] for item in cart}
     if not quantities:
         raise ValidationError('Your cart is empty.')
+    check_unpaid_orders(user)
 
     try:
         products = take_stock(quantities)

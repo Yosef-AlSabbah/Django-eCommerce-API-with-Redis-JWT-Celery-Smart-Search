@@ -145,6 +145,22 @@ class UnpaidOrderTest(LifecycleTestCase):
         Payment.objects.filter(pk=payment.pk).update(created=timezone.now() - timedelta(hours=2))
         self.assertEqual(cancel_unpaid_orders(), 1)
 
+    @override_settings(UNPAID_ORDER_HOURS=24)
+    def test_new_payments_do_not_keep_an_order_forever(self):
+        order = self.place()
+        Payment.objects.create(order=order, gateway='zibal', track_id='9', amount=1)
+        Order.objects.update(order_date=timezone.now() - timedelta(hours=27))
+        self.assertEqual(cancel_unpaid_orders(), 1)
+
+    @override_settings(MAX_UNPAID_ORDERS=1)
+    def test_unpaid_orders_are_limited(self):
+        order = self.place(quantity=1)
+        with self.assertRaisesMessage(AssertionError, '400'):
+            self.place(quantity=1)
+        self.assertStock(9)
+        self.pay(order)
+        self.place(quantity=1)
+
     @override_settings(UNPAID_ORDER_HOURS=0)
     def test_it_can_be_turned_off(self):
         self.place()
@@ -255,10 +271,18 @@ class ShipmentRaceTest(LifecycleTestCase):
             self.client.post(self.url('cancel', placed))
             return {'data': [{'id': 1, 'tracking_code': 'T'}]}
 
-        with patch('shipping.providers.PostexShippingProvider.create_shipment', side_effect=cancel_meanwhile):
-            create_postex_shipment_task(str(placed.pk))
-        placed.refresh_from_db()
-        self.assertEqual((placed.status, placed.shipping_tracking_code), (Order.Status.CANCELED, 'T'))
+        for answer, note in (({}, 'The shipment was canceled too.'), ({'error': 'x'}, 'Please check it.')):
+            Order.objects.update(status=Order.Status.PAID, postex_shipment_id='')
+            provider = 'shipping.providers.PostexShippingProvider'
+            with (
+                patch(f'{provider}.create_shipment', side_effect=cancel_meanwhile),
+                patch(f'{provider}.cancel_shipment', return_value=answer) as cancel,
+            ):
+                create_postex_shipment_task(str(placed.pk))
+            cancel.assert_called_once_with('T')
+            placed.refresh_from_db()
+            self.assertEqual((placed.status, placed.shipping_tracking_code), (Order.Status.CANCELED, 'T'))
+            self.assertIn(note, placed.history.last().note)
 
 
 class ManualOrderTest(LifecycleTestCase):

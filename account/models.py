@@ -83,6 +83,9 @@ class UserAccount(AbstractUser, PermissionsMixin):
             )
         ],
     )
+    phone_verified = models.BooleanField(
+        _('phone number confirmed'), default=False, help_text=_('Only a confirmed number can be used to sign in.')
+    )
     first_name = models.CharField(_('first name'), max_length=30, blank=True)
     last_name = models.CharField(_('last name'), max_length=30, blank=True)
     profile_image = models.ImageField(_('profile image'), upload_to='profile_images/', null=True, blank=True)

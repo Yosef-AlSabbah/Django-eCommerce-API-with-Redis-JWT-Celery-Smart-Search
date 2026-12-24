@@ -12,7 +12,6 @@ first so that we can agree on the approach.
 
 ## Accounts
 
-- Confirm a phone number before it is added to an existing account
 - Let people who signed up with a phone number add an e-mail address
 
 ## Orders and payments

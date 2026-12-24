@@ -314,7 +314,9 @@ CART_SESSION_ID = 'cart'
 # Shipping cost of a new order, until a quote replaces it, and tax as a fraction of the subtotal
 SHIPPING_FLAT_RATE = env('SHIPPING_FLAT_RATE', cast=Decimal, default=Decimal('15.00'))
 # Unpaid orders are canceled after this time, which puts their items back into the stock. 0 keeps them.
-UNPAID_ORDER_HOURS = env.int('UNPAID_ORDER_HOURS', default=0)
+UNPAID_ORDER_HOURS = env.int('UNPAID_ORDER_HOURS', default=24)
+# A customer cannot place more orders while this many are unpaid. 0 allows any number.
+MAX_UNPAID_ORDERS = env.int('MAX_UNPAID_ORDERS', default=10)
 # Sellers get an e-mail when a product has only this many units left. -1 turns it off.
 LOW_STOCK_THRESHOLD = env.int('LOW_STOCK_THRESHOLD', default=5)
 TAX_RATE = env('TAX_RATE', cast=Decimal, default=Decimal('0.09'))

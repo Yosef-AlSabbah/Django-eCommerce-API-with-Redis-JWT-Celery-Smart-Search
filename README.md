@@ -92,7 +92,7 @@ every endpoint and field. The main ones are:
 | --- | --- |
 | Accounts | `/auth/register/`, `/auth/activate/`, `/auth/me/`, `/auth/set-password/`, `/auth/reset-password/` |
 | Tokens | `/auth/token/create/`, `/auth/token/refresh/`, `/auth/token/verify/`, `/auth/token/destroy/` |
-| One-time codes | `/auth/request-otp/`, `/auth/verify-otp/` |
+| One-time codes | `/auth/request-otp/`, `/auth/verify-otp/`, `/auth/confirm-phone/` |
 | Products | `/api/v1/products/`, `/api/v1/products/<slug>/`, `/api/v1/products/user-products/` |
 | Reviews | `/api/v1/products/<slug>/reviews/` |
 | Recommendations | `/api/v1/products/recommendations/` |
@@ -202,7 +202,7 @@ all of them. The ones that matter first:
 | `EMAIL_URL`, `DEFAULT_FROM_EMAIL` | How e-mail is sent, and from whom |
 | `USE_HTTPS`, `BEHIND_PROXY` | HTTPS behaviour in production |
 | `TAX_RATE`, `SHIPPING_FLAT_RATE` | Tax as a fraction of the subtotal, and shipping cost without a quote |
-| `UNPAID_ORDER_HOURS`, `LOW_STOCK_THRESHOLD` | When unpaid orders are canceled, and when sellers are warned |
+| `UNPAID_ORDER_HOURS`, `MAX_UNPAID_ORDERS`, `LOW_STOCK_THRESHOLD` | When unpaid orders are canceled, how many a customer can have, and when sellers are warned |
 | `ZIBAL_MERCHANT_ID` | Payments with Zibal |
 | `POSTEX_API_KEY` | Shipments with Postex |
 | `SMS_IR_API_KEY`, `SMS_IR_OTP_TEMPLATE_ID` | One-time codes with SMS.ir. In development they are printed to the log without a key |

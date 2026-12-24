@@ -178,7 +178,7 @@
 
                 if (response.ok || response.status === 204) {
                     messages.className = 'alert alert-success';
-                    messages.innerHTML = '🎉 Account activated successfully! Redirecting to login...';
+                    messages.textContent = '🎉 Account activated successfully! Redirecting to login...';
                     messages.style.display = 'block';
 
                     // Redirect to login page after 2 seconds
@@ -190,14 +190,14 @@
                     const data = await response.json();
                     const errorMessage = data.detail || data.error || 'Activation failed. Please try again.';
                     messages.className = 'alert alert-error';
-                    messages.innerHTML = `❌ ${errorMessage}`;
+                    messages.textContent = `❌ ${errorMessage}`;
                     messages.style.display = 'block';
                 }
 
             } catch (error) {
                 console.error('Activation error:', error);
                 messages.className = 'alert alert-error';
-                messages.innerHTML = '❌ Network error. Please check your connection and try again.';
+                messages.textContent = '❌ Network error. Please check your connection and try again.';
                 messages.style.display = 'block';
             } finally {
                 // Hide loading state

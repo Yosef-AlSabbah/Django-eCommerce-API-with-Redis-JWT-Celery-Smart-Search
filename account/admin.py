@@ -21,7 +21,10 @@ class UserAccountAdmin(BaseUserAdmin):
     # Fields layout in the detail view
     fieldsets = (
         (None, {'fields': ('email', 'username', 'password')}),
-        ('Personal Info', {'fields': ('first_name', 'last_name', 'phone_number', 'bio', 'profile_image')}),
+        (
+            'Personal Info',
+            {'fields': ('first_name', 'last_name', 'phone_number', 'phone_verified', 'bio', 'profile_image')},
+        ),
         ('Permissions', {'fields': ('is_active', 'is_staff', 'is_superuser', 'is_manager', 'is_admin')}),
         ('Important dates', {'fields': ('last_login', 'date_joined')}),
         (

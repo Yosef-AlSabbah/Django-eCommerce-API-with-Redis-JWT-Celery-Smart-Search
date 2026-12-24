@@ -3,6 +3,7 @@ from django.urls import path
 # Import views for user management and authentication
 from .views import (
     ActivateView,
+    ConfirmPhoneView,
     RequestOTP,
     TokenDestroyView,
     TokenObtainPairView,
@@ -50,5 +51,6 @@ urlpatterns = [
     path('staff-check/', UserViewSet.as_view({'get': 'staff_check'}), name='staff_check'),
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ OTP AUTHENTICATION URLS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     path('request-otp/', RequestOTP.as_view(), name='request-otp'),
+    path('confirm-phone/', ConfirmPhoneView.as_view(), name='confirm-phone'),
     path('verify-otp/', VerifyOTP.as_view(), name='verify-otp'),
 ]
