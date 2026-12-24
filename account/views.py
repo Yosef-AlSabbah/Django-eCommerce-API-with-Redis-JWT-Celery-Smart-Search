@@ -1,6 +1,6 @@
-from logging import getLogger
 import secrets
 from datetime import timedelta
+from logging import getLogger
 
 from django.conf import settings
 from django.shortcuts import render
@@ -13,12 +13,10 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import (
-    TokenBlacklistView,
-    TokenObtainPairView as BaseTokenObtainPairView,
-    TokenRefreshView as BaseTokenRefreshView,
-    TokenVerifyView as BaseTokenVerifyView,
-)
+from rest_framework_simplejwt.views import TokenBlacklistView
+from rest_framework_simplejwt.views import TokenObtainPairView as BaseTokenObtainPairView
+from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshView
+from rest_framework_simplejwt.views import TokenVerifyView as BaseTokenVerifyView
 
 from sms.models import OTPCode
 from sms.providers import SmsIrProvider
@@ -42,7 +40,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: UserProfileSerializer,
             400: OpenApiResponse(description="Invalid request."),
-        }
+        },
     )
     @extend_schema(
         operation_id="user_me_update",
@@ -52,7 +50,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: UserProfileSerializer,
             400: OpenApiResponse(description="Invalid request."),
-        }
+        },
     )
     @extend_schema(
         operation_id="user_me_partial_update",
@@ -62,7 +60,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: UserProfileSerializer,
             400: OpenApiResponse(description="Invalid request."),
-        }
+        },
     )
     @extend_schema(
         operation_id="user_me_delete",
@@ -72,7 +70,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             204: OpenApiResponse(description="No Content"),
             400: OpenApiResponse(description="Invalid request."),
-        }
+        },
     )
     @action(detail=False, methods=['get', 'put', 'patch', 'delete'])
     def me(self, request, *args, **kwargs):
@@ -85,10 +83,7 @@ class UserViewSet(BaseUserViewSet):
 
             if request.method == "GET":
                 serializer = UserProfileSerializer(profile, context={'request': request})
-                return Response({
-                    "message": "Profile retrieved",
-                    "data": serializer.data
-                }, status=status.HTTP_200_OK)
+                return Response({"message": "Profile retrieved", "data": serializer.data}, status=status.HTTP_200_OK)
 
             elif request.method in ["PUT", "PATCH"]:
                 partial = request.method == "PATCH"
@@ -97,17 +92,12 @@ class UserViewSet(BaseUserViewSet):
                 )
                 serializer.is_valid(raise_exception=True)
                 serializer.save()  # This calls the update method on the serializer
-                return Response({
-                    "message": "Profile updated",
-                    "data": serializer.data
-                }, status=status.HTTP_200_OK)
+                return Response({"message": "Profile updated", "data": serializer.data}, status=status.HTTP_200_OK)
 
             elif request.method == "DELETE":
                 user = request.user
                 user.delete()
-                return Response({
-                    "message": "Profile deleted"
-                }, status=status.HTTP_204_NO_CONTENT)
+                return Response({"message": "Profile deleted"}, status=status.HTTP_204_NO_CONTENT)
 
         except Exception as e:
             logger.error(f"Error during profile management: {e}", exc_info=True)
@@ -120,10 +110,11 @@ class UserViewSet(BaseUserViewSet):
         methods=['POST'],
         responses={
             201: OpenApiResponse(
-                description="User successfully registered. Please check your email to activate your account."),
+                description="User successfully registered. Please check your email to activate your account."
+            ),
             400: OpenApiResponse(description="Invalid request."),
             500: OpenApiResponse(description="An internal error occurred."),
-        }
+        },
     )
     def create(self, request, *args, **kwargs):
         """
@@ -131,10 +122,13 @@ class UserViewSet(BaseUserViewSet):
         """
         try:
             response = super().create(request, *args, **kwargs)
-            return Response({
-                "message": "User successfully registered. Please check your email to activate your account.",
-                "data": response.data
-            }, status=response.status_code)
+            return Response(
+                {
+                    "message": "User successfully registered. Please check your email to activate your account.",
+                    "data": response.data,
+                },
+                status=response.status_code,
+            )
         except Exception as e:
             logger.error(f"Error during user registration: {e}", exc_info=True)
             raise
@@ -147,7 +141,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: OpenApiResponse(description="Account successfully activated."),
             400: OpenApiResponse(description="Invalid activation key."),
-        }
+        },
     )
     def activation(self, request, *args, **kwargs):
         """
@@ -155,10 +149,9 @@ class UserViewSet(BaseUserViewSet):
         """
         try:
             response = super().activation(request, *args, **kwargs)
-            return Response({
-                "message": "Account successfully activated",
-                "data": response.data
-            }, status=response.status_code)
+            return Response(
+                {"message": "Account successfully activated", "data": response.data}, status=response.status_code
+            )
         except Exception as e:
             logger.error(f"Error during account activation: {e}", exc_info=True)
             raise
@@ -171,7 +164,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: OpenApiResponse(description="Password successfully updated."),
             400: OpenApiResponse(description="Invalid password input."),
-        }
+        },
     )
     def set_password(self, request, *args, **kwargs):
         """
@@ -179,10 +172,9 @@ class UserViewSet(BaseUserViewSet):
         """
         try:
             response = super().set_password(request, *args, **kwargs)
-            return Response({
-                "message": "Password successfully updated",
-                "data": response.data
-            }, status=response.status_code)
+            return Response(
+                {"message": "Password successfully updated", "data": response.data}, status=response.status_code
+            )
         except Exception as e:
             logger.error(f"Error during password update: {e}", exc_info=True)
             raise
@@ -195,7 +187,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: OpenApiResponse(description="Password reset email sent."),
             400: OpenApiResponse(description="Invalid email address."),
-        }
+        },
     )
     def reset_password(self, request, *args, **kwargs):
         """
@@ -203,10 +195,9 @@ class UserViewSet(BaseUserViewSet):
         """
         try:
             response = super().reset_password(request, *args, **kwargs)
-            return Response({
-                "message": "Password reset email sent",
-                "data": response.data
-            }, status=response.status_code)
+            return Response(
+                {"message": "Password reset email sent", "data": response.data}, status=response.status_code
+            )
         except Exception as e:
             logger.error(f"Error during password reset request: {e}", exc_info=True)
             raise
@@ -219,7 +210,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: OpenApiResponse(description="Password successfully reset."),
             400: OpenApiResponse(description="Invalid token or password."),
-        }
+        },
     )
     def reset_password_confirm(self, request, *args, **kwargs):
         """
@@ -227,10 +218,9 @@ class UserViewSet(BaseUserViewSet):
         """
         try:
             response = super().reset_password_confirm(request, *args, **kwargs)
-            return Response({
-                "message": "Password successfully reset",
-                "data": response.data
-            }, status=response.status_code)
+            return Response(
+                {"message": "Password successfully reset", "data": response.data}, status=response.status_code
+            )
         except Exception as e:
             logger.error(f"Error during password reset confirmation: {e}", exc_info=True)
             raise
@@ -242,7 +232,7 @@ class UserViewSet(BaseUserViewSet):
         responses={
             200: OpenApiResponse(description="Staff status retrieved successfully."),
             401: OpenApiResponse(description="Authentication required."),
-        }
+        },
     )
     @action(detail=False, methods=['get'])
     def staff_check(self, request):
@@ -251,15 +241,13 @@ class UserViewSet(BaseUserViewSet):
         """
         try:
             is_staff = request.user.is_staff
-            return Response({
-                "is_staff": is_staff,
-                "message": f"User {'is' if is_staff else 'is not'} a staff member"
-            }, status=status.HTTP_200_OK)
+            return Response(
+                {"is_staff": is_staff, "message": f"User {'is' if is_staff else 'is not'} a staff member"},
+                status=status.HTTP_200_OK,
+            )
         except Exception as e:
             logger.error("Error checking staff status: %s", e, exc_info=True)
-            return Response({
-                "error": "Unable to check staff status"
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({"error": "Unable to check staff status"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class TokenObtainPairView(BaseTokenObtainPairView):
@@ -274,15 +262,14 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         responses={
             200: OpenApiResponse(description="Token successfully obtained."),
             400: OpenApiResponse(description="Invalid credentials."),
-        }
+        },
     )
     def post(self, request, *args, **kwargs):
         try:
             response = super().post(request, *args, **kwargs)
-            return Response({
-                "message": "Token successfully obtained",
-                "data": response.data
-            }, status=response.status_code)
+            return Response(
+                {"message": "Token successfully obtained", "data": response.data}, status=response.status_code
+            )
         except Exception as e:
             logger.error(f"Error during token obtain: {e}", exc_info=True)
             raise
@@ -300,15 +287,14 @@ class TokenRefreshView(BaseTokenRefreshView):
         responses={
             200: OpenApiResponse(description="Access token successfully refreshed."),
             400: OpenApiResponse(description="Invalid refresh token."),
-        }
+        },
     )
     def post(self, request, *args, **kwargs):
         try:
             response = super().post(request, *args, **kwargs)
-            return Response({
-                "message": "Access token successfully refreshed",
-                "data": response.data
-            }, status=response.status_code)
+            return Response(
+                {"message": "Access token successfully refreshed", "data": response.data}, status=response.status_code
+            )
         except Exception as e:
             logger.error(f"Error during token refresh: {e}", exc_info=True)
             raise
@@ -326,15 +312,12 @@ class TokenVerifyView(BaseTokenVerifyView):
         responses={
             200: OpenApiResponse(description="Token is valid."),
             401: OpenApiResponse(description="Token is invalid or expired."),
-        }
+        },
     )
     def post(self, request, *args, **kwargs):
         try:
             response = super().post(request, *args, **kwargs)
-            return Response({
-                "message": "Token is valid",
-                "data": response.data
-            }, status=response.status_code)
+            return Response({"message": "Token is valid", "data": response.data}, status=response.status_code)
         except Exception as e:
             logger.error(f"Error during token verification: {e}", exc_info=True)
             raise
@@ -344,6 +327,7 @@ class TokenDestroyView(TokenBlacklistView):
     """
     Log out the user by blacklisting their refresh token.
     """
+
     serializer_class = RefreshTokenSerializer
 
     @extend_schema(
@@ -363,9 +347,7 @@ class TokenDestroyView(TokenBlacklistView):
             refresh_token = serializer.validated_data["refresh"]
             token = RefreshToken(refresh_token)
             token.blacklist()
-            return Response({
-                "message": "Successfully logged out"
-            }, status=status.HTTP_205_RESET_CONTENT)
+            return Response({"message": "Successfully logged out"}, status=status.HTTP_205_RESET_CONTENT)
         except Exception as e:
             logger.error(f"Error during logout: {e}", exc_info=True)
             raise
@@ -379,7 +361,7 @@ class ActivateView(View):
             {
                 'uid': uid,
                 'token': token,
-            }
+            },
         )
 
 
@@ -433,14 +415,16 @@ class VerifyOTP(APIView):
             user = UserAccount.objects.create_user(
                 email=None,  # Email can be set later
                 phone_number=phone,
-                password=None
+                password=None,
             )
             # You might want to set a flag to indicate that the user needs to complete their profile
             user.is_active = True
             user.save()
 
         refresh = RefreshToken.for_user(user)
-        return Response({
-            'refresh': str(refresh),
-            'access': str(refresh.access_token),
-        })
+        return Response(
+            {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+            }
+        )

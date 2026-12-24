@@ -1,4 +1,5 @@
 from decimal import Decimal
+
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -15,6 +16,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
     Serializer for the OrderItem model.
     Provides detailed information about a product within an order.
     """
+
     product = serializers.StringRelatedField()
     price = serializers.DecimalField(max_digits=10, decimal_places=2)
 
@@ -28,6 +30,7 @@ class OrderSerializer(serializers.ModelSerializer):
     Serializer for the Order model (read-only).
     Provides comprehensive details about an order, including its items.
     """
+
     items = OrderItemSerializer(many=True, read_only=True)
     user = serializers.StringRelatedField()
     address = serializers.StringRelatedField()
@@ -38,11 +41,24 @@ class OrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = (
-            'order_id', 'user', 'address', 'order_date', 'updated', 'status',
-            'coupon', 'currency', 'discount_amount', 'payment_gateway',
-            'payment_status', 'shipping_cost', 'shipping_provider',
-            'shipping_tracking_code', 'subtotal', 'tax_amount', 'total_payable',
-            'items'
+            'order_id',
+            'user',
+            'address',
+            'order_date',
+            'updated',
+            'status',
+            'coupon',
+            'currency',
+            'discount_amount',
+            'payment_gateway',
+            'payment_status',
+            'shipping_cost',
+            'shipping_provider',
+            'shipping_tracking_code',
+            'subtotal',
+            'tax_amount',
+            'total_payable',
+            'items',
         )
 
 
@@ -51,6 +67,7 @@ class OrderCreateSerializer(serializers.Serializer):
     Serializer for creating a new order.
     Handles the logic of order creation from the user's cart.
     """
+
     address_id = serializers.IntegerField()
     coupon_code = serializers.CharField(required=False, allow_blank=True)
 
@@ -88,9 +105,9 @@ class OrderCreateSerializer(serializers.Serializer):
         if coupon.usage_count >= coupon.max_usage:
             raise ValidationError({'coupon_code': 'This coupon has reached its usage limit.'})
         if cart.get_total_price() < coupon.min_purchase_amount:
-            raise ValidationError({
-                'coupon_code': f"A minimum purchase of {coupon.min_purchase_amount} is required to use this coupon."
-            })
+            raise ValidationError(
+                {'coupon_code': f"A minimum purchase of {coupon.min_purchase_amount} is required to use this coupon."}
+            )
 
         data['coupon'] = coupon
         return data
@@ -111,10 +128,7 @@ class OrderCreateSerializer(serializers.Serializer):
         with transaction.atomic():
             # Create the order
             order = Order.objects.create(
-                user=user,
-                address=address,
-                coupon=coupon,
-                discount_amount=cart.get_discount(coupon) if coupon else 0
+                user=user, address=address, coupon=coupon, discount_amount=cart.get_discount(coupon) if coupon else 0
             )
 
             if coupon:
@@ -132,13 +146,7 @@ class OrderCreateSerializer(serializers.Serializer):
                 product.stock -= item['quantity']
                 products_to_update.append(product)
 
-                items_to_create.append(
-                    OrderItem(
-                        order=order,
-                        product=product,
-                        quantity=item['quantity']
-                    )
-                )
+                items_to_create.append(OrderItem(order=order, product=product, quantity=item['quantity']))
 
             OrderItem.objects.bulk_create(items_to_create)
             Product.objects.bulk_update(products_to_update, ['stock'])

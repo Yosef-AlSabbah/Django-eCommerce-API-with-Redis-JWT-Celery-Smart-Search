@@ -4,20 +4,23 @@ Settings for the tests. They work on a clean clone without an `.env` file or any
 Set TEST_DATABASE_URL to run the tests on PostgreSQL, which also covers the PostgreSQL-only code:
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/db pytest
 """
+
 import os
 
 # These win over an `.env` file, so that tests never touch development services.
-os.environ.update({
-    'DEBUG': 'False',
-    'SECRET_KEY': 'only-for-tests-and-long-enough-for-hs256-signatures',
-    'DATABASE_URL': os.environ.get('TEST_DATABASE_URL', 'sqlite://:memory:'),
-    'REDIS_URL': os.environ.get('TEST_REDIS_URL', 'redis://localhost:6379/15'),
-    'CELERY_BROKER_URL': 'memory://',
-    'CELERY_RESULT_BACKEND': 'cache+memory://',
-    'EMAIL_URL': 'memorymail://',
-    'DOMAIN': 'testserver',
-    'SITE_NAME': 'Hypex',
-})
+os.environ.update(
+    {
+        'DEBUG': 'False',
+        'SECRET_KEY': 'only-for-tests-and-long-enough-for-hs256-signatures',
+        'DATABASE_URL': os.environ.get('TEST_DATABASE_URL', 'sqlite://:memory:'),
+        'REDIS_URL': os.environ.get('TEST_REDIS_URL', 'redis://localhost:6379/15'),
+        'CELERY_BROKER_URL': 'memory://',
+        'CELERY_RESULT_BACKEND': 'cache+memory://',
+        'EMAIL_URL': 'memorymail://',
+        'DOMAIN': 'testserver',
+        'SITE_NAME': 'Hypex',
+    }
+)
 
 from .base import *  # noqa: E402
 

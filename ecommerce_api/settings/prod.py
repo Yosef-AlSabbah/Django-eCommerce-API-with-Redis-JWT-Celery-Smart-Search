@@ -1,4 +1,5 @@
 """Settings for production. Everything that differs between deployments comes from the environment."""
+
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *

@@ -1,10 +1,9 @@
-
 from django.core.cache import cache
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Category, Product, Review, Attribute, ProductAttribute
+from .models import Attribute, Category, Product, ProductAttribute, Review
 from .recommender import Recommender
 
 
@@ -33,11 +32,7 @@ class ProductAttributeSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(serializers.ModelSerializer):
-    category = serializers.SlugRelatedField(
-        slug_field='slug',
-        queryset=Category.objects.all(),
-        write_only=True
-    )
+    category = serializers.SlugRelatedField(slug_field='slug', queryset=Category.objects.all(), write_only=True)
     category_detail = CategorySerializer(source='category', read_only=True)
     tags = serializers.ListField(
         child=serializers.CharField(),
@@ -47,19 +42,11 @@ class ProductSerializer(serializers.ModelSerializer):
     rating = serializers.SerializerMethodField()
     slug = serializers.ReadOnlyField()
     thumbnail = serializers.ImageField(
-        allow_null=True,
-        required=False,
-        use_url=True,
-        max_length=255,
-        help_text="URL of the product thumbnail image."
+        allow_null=True, required=False, use_url=True, max_length=255, help_text="URL of the product thumbnail image."
     )
     detail_url = serializers.URLField(source='get_absolute_url', read_only=True)
     attributes = ProductAttributeSerializer(many=True, read_only=True)
-    attributes_data = serializers.ListField(
-        child=serializers.DictField(),
-        write_only=True,
-        required=False
-    )
+    attributes_data = serializers.ListField(child=serializers.DictField(), write_only=True, required=False)
 
     @extend_schema_field(serializers.DictField(child=serializers.FloatField()))
     def get_rating(self, obj):
@@ -83,9 +70,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         if self.instance is None and 'category' not in data:
-            raise serializers.ValidationError(
-                {'category': 'This field is required when creating a product.'}
-            )
+            raise serializers.ValidationError({'category': 'This field is required when creating a product.'})
         return super().to_internal_value(data)
 
     def create(self, validated_data):
@@ -159,14 +144,15 @@ class ProductDetailSerializer(ProductSerializer):
 
     def get_recommended_products(self, obj):
         recommender = Recommender()
-        recommended_products = [product.product_id for product in
-                                recommender.suggest_products_for([obj], max_results=5)]
+        recommended_products = [
+            product.product_id for product in recommender.suggest_products_for([obj], max_results=5)
+        ]
         suggested_products = (
             Product.objects.filter(
-                Q(category=obj.category) |
-                Q(tags__in=obj.tags.all()) |
-                Q(product_id__in=recommended_products)
-            ).exclude(product_id=obj.product_id).distinct()[:10]
+                Q(category=obj.category) | Q(tags__in=obj.tags.all()) | Q(product_id__in=recommended_products)
+            )
+            .exclude(product_id=obj.product_id)
+            .distinct()[:10]
         )
         return ProductSerializer(suggested_products, many=True, context=self.context).data
 

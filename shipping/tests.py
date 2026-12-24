@@ -1,13 +1,15 @@
+from unittest.mock import patch
+
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
-from unittest.mock import patch, MagicMock
+
+from account.models import Address
+from account.models import UserAccount as User
 from orders.models import Order
-from account.models import Address, UserAccount as User
 
 
 class ShippingAPITests(APITestCase):
-
     def setUp(self):
         self.user = User.objects.create_user(email='test@example.com', username='testuser', password='testpassword')
         self.address = Address.objects.create(
@@ -16,7 +18,7 @@ class ShippingAPITests(APITestCase):
             receiver_phone='1234567890',
             full_address='123 Test St',
             city_code='1',
-            postal_code='12345'
+            postal_code='12345',
         )
         self.order = Order.objects.create(user=self.user, address=self.address, total_payable=10000)
 

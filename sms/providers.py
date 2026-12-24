@@ -1,7 +1,8 @@
-import requests
-from abc import ABC, abstractmethod
-from django.conf import settings
 import logging
+from abc import ABC, abstractmethod
+
+import requests
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,9 @@ class SmsIrProvider(SmsProvider):
         }
         logger.info(f"Sending text message to {phone} via sms.ir: {data}")
         try:
-            response = requests.post(f'{self.api_url}/send/bulk', json=data, headers=self._get_headers(), timeout=REQUEST_TIMEOUT)
+            response = requests.post(
+                f'{self.api_url}/send/bulk', json=data, headers=self._get_headers(), timeout=REQUEST_TIMEOUT
+            )
             response.raise_for_status()
             logger.info(f"sms.ir text message response for {phone}: {response.json()}")
             return response.json()

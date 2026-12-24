@@ -7,6 +7,7 @@
 A submodule can also be selected directly, for example
 DJANGO_SETTINGS_MODULE=ecommerce_api.settings.test.
 """
+
 import os
 
 # Python imports this package before any of its submodules. Load nothing here when a submodule was

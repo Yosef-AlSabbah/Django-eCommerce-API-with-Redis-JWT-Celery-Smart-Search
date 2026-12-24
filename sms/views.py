@@ -1,14 +1,16 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from .providers import SmsIrProvider
-from .models import OTPCode
 import secrets
-from django.utils import timezone
 from datetime import timedelta
+
 from django.contrib.auth import get_user_model
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+
 from ecommerce_api.core.api_standard_response import ApiResponse
+
+from .models import OTPCode
+from .providers import SmsIrProvider
 
 User = get_user_model()
 
@@ -26,6 +28,7 @@ class RequestOTP(APIView):
         provider = SmsIrProvider()
         # You should get the template ID from settings
         from django.conf import settings
+
         template_id = settings.SMS_IR_OTP_TEMPLATE_ID
         response = provider.send_otp(phone, code, template_id)
 

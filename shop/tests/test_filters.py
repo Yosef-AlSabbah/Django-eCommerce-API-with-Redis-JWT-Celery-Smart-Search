@@ -1,9 +1,7 @@
-
-import unittest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase, APIClient
+from rest_framework.test import APIClient, APITestCase
 
 from shop.models import Category, Product
 
@@ -16,26 +14,42 @@ class FilterTests(APITestCase):
         cls.category2 = Category.objects.create(name='Books')
 
         cls.product1 = Product.objects.create(
-            name='Laptop', description='A powerful laptop for programming', price=1200.00, stock=10,
-            category=cls.category1, user=cls.user,
+            name='Laptop',
+            description='A powerful laptop for programming',
+            price=1200.00,
+            stock=10,
+            category=cls.category1,
+            user=cls.user,
         )
         cls.product1.tags.add('tech', 'computers')
 
         cls.product2 = Product.objects.create(
-            name='Smartphone', description='A modern smartphone with a great camera', price=800.00, stock=5,
-            category=cls.category1, user=cls.user,
+            name='Smartphone',
+            description='A modern smartphone with a great camera',
+            price=800.00,
+            stock=5,
+            category=cls.category1,
+            user=cls.user,
         )
         cls.product2.tags.add('tech', 'mobile')
 
         cls.product3 = Product.objects.create(
-            name='Python Crash Course', description='A book about Python programming', price=30.00, stock=0,
-            category=cls.category2, user=cls.user,
+            name='Python Crash Course',
+            description='A book about Python programming',
+            price=30.00,
+            stock=0,
+            category=cls.category2,
+            user=cls.user,
         )
         cls.product3.tags.add('programming', 'python', 'books')
 
         cls.product4 = Product.objects.create(
-            name='The Pragmatic Programmer', description='A book about the art of programming', price=45.00, stock=20,
-            category=cls.category2, user=cls.user,
+            name='The Pragmatic Programmer',
+            description='A book about the art of programming',
+            price=45.00,
+            stock=20,
+            category=cls.category2,
+            user=cls.user,
         )
         cls.product4.tags.add('programming', 'software', 'books')
 

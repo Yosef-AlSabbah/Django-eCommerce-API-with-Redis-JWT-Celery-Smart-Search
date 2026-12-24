@@ -23,11 +23,13 @@ from shop.routing import websocket_urlpatterns as search_ws  # noqa: E402
 
 websocket_urlpatterns = chat_ws + search_ws
 
-application = ProtocolTypeRouter({
-    'http': django_asgi_application,
-    'websocket': AuthMiddlewareStack(
-        URLRouter(
-            websocket_urlpatterns,
-        )
-    )
-})
+application = ProtocolTypeRouter(
+    {
+        'http': django_asgi_application,
+        'websocket': AuthMiddlewareStack(
+            URLRouter(
+                websocket_urlpatterns,
+            )
+        ),
+    }
+)

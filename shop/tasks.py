@@ -1,10 +1,12 @@
 from celery import shared_task
-from django.core.cache import cache
-from .recommender import Recommender
-from .models import Product
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
+
+from .models import Product
+from .recommender import Recommender
 
 User = get_user_model()
+
 
 @shared_task
 def update_user_recommendations(user_id):
@@ -33,7 +35,7 @@ def update_user_recommendations(user_id):
             recommended_products.extend(fallback_random_products)
 
         recommended_ids = [product.product_id for product in recommended_products]
-        cache.set(f'user_recommendations:{user_id}', recommended_ids, timeout=3600 * 24) # Cache for 24 hours
+        cache.set(f'user_recommendations:{user_id}', recommended_ids, timeout=3600 * 24)  # Cache for 24 hours
     except User.DoesNotExist:
         # Handle case where user is not found
         pass

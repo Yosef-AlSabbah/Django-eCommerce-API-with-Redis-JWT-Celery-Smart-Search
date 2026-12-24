@@ -1,9 +1,7 @@
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from rest_framework.exceptions import ValidationError
 
-from shop.models import Category, Product, Attribute
+from shop.models import Category, Product
 from shop.serializers import ProductSerializer
 
 User = get_user_model()
@@ -23,15 +21,19 @@ class ProductSerializerTest(TestCase):
                 {'attribute_name': 'Weight', 'value': 1.5},
                 {'attribute_name': 'Color', 'value': 'Blue'},
                 {'attribute_name': 'In Stock', 'value': True},
-            ]
+            ],
         }
 
     def test_valid_data(self):
-        serializer = ProductSerializer(data=self.valid_data, context={'request': type('Request', (), {'user': self.user})})
+        serializer = ProductSerializer(
+            data=self.valid_data, context={'request': type('Request', (), {'user': self.user})}
+        )
         self.assertTrue(serializer.is_valid(), serializer.errors)
 
     def test_create_product_with_various_attribute_types(self):
-        serializer = ProductSerializer(data=self.valid_data, context={'request': type('Request', (), {'user': self.user})})
+        serializer = ProductSerializer(
+            data=self.valid_data, context={'request': type('Request', (), {'user': self.user})}
+        )
         self.assertTrue(serializer.is_valid(), serializer.errors)
         product = serializer.save(user=self.user)
         self.assertEqual(product.attributes.count(), 3)
@@ -40,14 +42,21 @@ class ProductSerializerTest(TestCase):
         self.assertEqual(product.attributes.get(attribute__name='In Stock').value, True)
 
     def test_update_product_with_various_attribute_types(self):
-        product = Product.objects.create(name='Old Product', description='desc', price=10, stock=10, category=self.category, user=self.user)
+        product = Product.objects.create(
+            name='Old Product', description='desc', price=10, stock=10, category=self.category, user=self.user
+        )
         update_data = {
             'attributes_data': [
                 {'attribute_name': 'Price', 'value': 99.99},
                 {'attribute_name': 'Available', 'value': False},
             ]
         }
-        serializer = ProductSerializer(instance=product, data=update_data, partial=True, context={'request': type('Request', (), {'user': self.user})})
+        serializer = ProductSerializer(
+            instance=product,
+            data=update_data,
+            partial=True,
+            context={'request': type('Request', (), {'user': self.user})},
+        )
         self.assertTrue(serializer.is_valid(), serializer.errors)
         updated_product = serializer.save()
         self.assertEqual(updated_product.attributes.count(), 2)

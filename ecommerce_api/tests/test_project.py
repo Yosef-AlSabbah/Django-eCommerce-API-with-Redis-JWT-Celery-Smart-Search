@@ -40,7 +40,10 @@ class SettingsTest(SimpleTestCase):
         }
         return subprocess.run(  # noqa: S603
             [sys.executable, '-c', f'from django.conf import settings; print({expression})'],
-            cwd=settings.BASE_DIR, env=env, capture_output=True, text=True,
+            cwd=settings.BASE_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
         )
 
     def test_debug_selects_the_settings(self):

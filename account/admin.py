@@ -10,6 +10,7 @@ class UserAccountAdmin(BaseUserAdmin):
     """
     Admin view for the UserAccount model with enhanced visibility and control over user details.
     """
+
     # Fields to display in the user list
     list_display = ('id', 'email', 'username', 'is_active', 'is_staff', 'date_joined')
     list_filter = ('is_active', 'is_staff', 'is_manager', 'is_admin')
@@ -23,20 +24,35 @@ class UserAccountAdmin(BaseUserAdmin):
         ('Personal Info', {'fields': ('first_name', 'last_name', 'phone_number', 'bio', 'profile_image')}),
         ('Permissions', {'fields': ('is_active', 'is_staff', 'is_manager', 'is_admin')}),
         ('Important dates', {'fields': ('last_login', 'date_joined')}),
-        ('Advanced options', {
-            'classes': ('collapse',),
-            'fields': ('groups', 'user_permissions'),
-        }),
+        (
+            'Advanced options',
+            {
+                'classes': ('collapse',),
+                'fields': ('groups', 'user_permissions'),
+            },
+        ),
     )
 
     # Fields layout when creating a new user
     add_fieldsets = (
-        (None, {
-            'classes': ('wide',),
-            'fields': (
-                'email', 'username', 'first_name', 'last_name', 'phone_number', 'password1', 'password2', 'is_active',
-                'is_staff', 'is_superuser'),
-        }),
+        (
+            None,
+            {
+                'classes': ('wide',),
+                'fields': (
+                    'email',
+                    'username',
+                    'first_name',
+                    'last_name',
+                    'phone_number',
+                    'password1',
+                    'password2',
+                    'is_active',
+                    'is_staff',
+                    'is_superuser',
+                ),
+            },
+        ),
     )
 
     readonly_fields = ('date_joined', 'last_login')
@@ -65,6 +81,7 @@ class ProfileAdmin(admin.ModelAdmin):
     """
     Admin view for the Profile model with limited edit permissions.
     """
+
     list_display = ('user', 'balance', 'date_created')
     search_fields = ('user__username', 'user__email')  # Use 'username' and 'email' instead of 'name'
 

@@ -33,7 +33,7 @@ class CustomPageNumberPagination(PageNumberPagination):
                     'count': self.page.paginator.count,  # Total number of items
                     'current_page': self.page.number,  # Current page number
                     'total_pages': self.page.paginator.num_pages,  # Total number of pages
-                    'page_size': self.get_page_size(self.request)  # Number of items per page
+                    'page_size': self.get_page_size(self.request),  # Number of items per page
                 }
-            }
+            },
         )

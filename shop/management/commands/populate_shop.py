@@ -20,7 +20,7 @@ PRODUCTS = [
         'price': Decimal('999.99'),
         'stock': 50,
         'category': 'Electronics',
-        'tags': ['smartphone', 'apple', 'mobile', 'technology']
+        'tags': ['smartphone', 'apple', 'mobile', 'technology'],
     },
     {
         'name': 'MacBook Air M3',
@@ -28,7 +28,7 @@ PRODUCTS = [
         'price': Decimal('1299.99'),
         'stock': 25,
         'category': 'Electronics',
-        'tags': ['laptop', 'apple', 'computer', 'productivity']
+        'tags': ['laptop', 'apple', 'computer', 'productivity'],
     },
     {
         'name': 'Wireless Headphones',
@@ -36,7 +36,7 @@ PRODUCTS = [
         'price': Decimal('299.99'),
         'stock': 100,
         'category': 'Electronics',
-        'tags': ['audio', 'wireless', 'music', 'headphones']
+        'tags': ['audio', 'wireless', 'music', 'headphones'],
     },
     {
         'name': 'Cotton T-Shirt',
@@ -44,7 +44,7 @@ PRODUCTS = [
         'price': Decimal('24.99'),
         'stock': 200,
         'category': 'Clothing',
-        'tags': ['clothing', 'cotton', 'casual', 'shirt']
+        'tags': ['clothing', 'cotton', 'casual', 'shirt'],
     },
     {
         'name': 'Denim Jeans',
@@ -52,7 +52,7 @@ PRODUCTS = [
         'price': Decimal('79.99'),
         'stock': 75,
         'category': 'Clothing',
-        'tags': ['clothing', 'denim', 'jeans', 'casual']
+        'tags': ['clothing', 'denim', 'jeans', 'casual'],
     },
     {
         'name': 'Python Programming Book',
@@ -60,7 +60,7 @@ PRODUCTS = [
         'price': Decimal('39.99'),
         'stock': 60,
         'category': 'Books',
-        'tags': ['book', 'programming', 'python', 'education']
+        'tags': ['book', 'programming', 'python', 'education'],
     },
     {
         'name': 'JavaScript: The Good Parts',
@@ -68,7 +68,7 @@ PRODUCTS = [
         'price': Decimal('34.99'),
         'stock': 45,
         'category': 'Books',
-        'tags': ['book', 'javascript', 'programming', 'web']
+        'tags': ['book', 'javascript', 'programming', 'web'],
     },
     {
         'name': 'Garden Tool Set',
@@ -76,7 +76,7 @@ PRODUCTS = [
         'price': Decimal('89.99'),
         'stock': 30,
         'category': 'Home & Garden',
-        'tags': ['gardening', 'tools', 'outdoor', 'plants']
+        'tags': ['gardening', 'tools', 'outdoor', 'plants'],
     },
     {
         'name': 'LED Plant Grow Light',
@@ -84,7 +84,7 @@ PRODUCTS = [
         'price': Decimal('159.99'),
         'stock': 40,
         'category': 'Home & Garden',
-        'tags': ['lighting', 'plants', 'indoor', 'gardening']
+        'tags': ['lighting', 'plants', 'indoor', 'gardening'],
     },
     {
         'name': 'Running Shoes',
@@ -92,7 +92,7 @@ PRODUCTS = [
         'price': Decimal('129.99'),
         'stock': 80,
         'category': 'Sports & Outdoors',
-        'tags': ['shoes', 'running', 'sports', 'fitness']
+        'tags': ['shoes', 'running', 'sports', 'fitness'],
     },
     {
         'name': 'Yoga Mat',
@@ -100,7 +100,7 @@ PRODUCTS = [
         'price': Decimal('49.99'),
         'stock': 120,
         'category': 'Sports & Outdoors',
-        'tags': ['yoga', 'fitness', 'exercise', 'mat']
+        'tags': ['yoga', 'fitness', 'exercise', 'mat'],
     },
     {
         'name': 'Moisturizing Face Cream',
@@ -108,7 +108,7 @@ PRODUCTS = [
         'price': Decimal('29.99'),
         'stock': 90,
         'category': 'Health & Beauty',
-        'tags': ['skincare', 'beauty', 'moisturizer', 'natural']
+        'tags': ['skincare', 'beauty', 'moisturizer', 'natural'],
     },
 ]
 

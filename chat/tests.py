@@ -3,26 +3,25 @@ from unittest.mock import patch
 
 from asgiref.sync import sync_to_async
 from channels.testing import WebsocketCommunicator
-from django.test import TestCase, TransactionTestCase
 from django.contrib.auth import get_user_model
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
-from orders.models import Order, OrderItem
-from shop.models import Product, Category
-from .models import Message
+
 from ecommerce_api.asgi import application
+from orders.models import Order, OrderItem
+from shop.models import Category, Product
+
+from .models import Message
+
 
 class MessageModelTest(TestCase):
     def setUp(self):
         self.sender = get_user_model().objects.create_user(
-            username='sender',
-            email='sender@example.com',
-            password='password'
+            username='sender', email='sender@example.com', password='password'
         )
         self.recipient = get_user_model().objects.create_user(
-            username='recipient',
-            email='recipient@example.com',
-            password='password'
+            username='recipient', email='recipient@example.com', password='password'
         )
         self.category = Category.objects.create(name='Test Category')
         self.product = Product.objects.create(
@@ -36,10 +35,7 @@ class MessageModelTest(TestCase):
 
     def test_create_message(self):
         message = Message.objects.create(
-            sender=self.sender,
-            recipient=self.recipient,
-            product=self.product,
-            content='This is a test message.'
+            sender=self.sender, recipient=self.recipient, product=self.product, content='This is a test message.'
         )
         self.assertEqual(Message.objects.count(), 1)
         self.assertEqual(message.sender, self.sender)
@@ -66,10 +62,7 @@ class ProductChatAPIViewTest(TestCase):
         # Create some messages for the product
         for i in range(15):
             Message.objects.create(
-                sender=self.user1,
-                recipient=self.user2,
-                product=self.product,
-                content=f'Message {i}'
+                sender=self.user1, recipient=self.user2, product=self.product, content=f'Message {i}'
             )
 
     def test_get_product_chat_messages_authenticated(self):
@@ -87,6 +80,7 @@ class ProductChatAPIViewTest(TestCase):
     def test_get_product_chat_messages_product_not_found(self):
         self.client.force_authenticate(user=self.user1)
         import uuid
+
         non_existent_uuid = uuid.uuid4()
         url = reverse('api-v1:chat', kwargs={'product_id': non_existent_uuid})
         response = self.client.get(url)
@@ -103,9 +97,7 @@ class ProductChatAPIViewTest(TestCase):
         other_buyer = get_user_model().objects.create_user(
             username='user3', email='user3@test.com', password='password'
         )
-        outsider = get_user_model().objects.create_user(
-            username='user4', email='user4@test.com', password='password'
-        )
+        outsider = get_user_model().objects.create_user(username='user4', email='user4@test.com', password='password')
         Message.objects.create(
             sender=other_buyer, recipient=self.user2, product=self.product, content='From the other buyer'
         )
@@ -127,8 +119,12 @@ class ProductChatAPIViewTest(TestCase):
 class ChatConsumerTest(TransactionTestCase):
     async def asyncSetUp(self):
         User = get_user_model()
-        self.user1 = await sync_to_async(User.objects.create_user)(username='user1', email='user1@test.com', password='password')
-        self.user2 = await sync_to_async(User.objects.create_user)(username='user2', email='user2@test.com', password='password')
+        self.user1 = await sync_to_async(User.objects.create_user)(
+            username='user1', email='user1@test.com', password='password'
+        )
+        self.user2 = await sync_to_async(User.objects.create_user)(
+            username='user2', email='user2@test.com', password='password'
+        )
         self.category = await Category.objects.acreate(name='Test Category')
         self.product = await Product.objects.acreate(
             name='Test Product',
@@ -148,6 +144,7 @@ class ChatConsumerTest(TransactionTestCase):
 
     async def test_connect_unauthenticated(self):
         from django.contrib.auth.models import AnonymousUser
+
         await self.asyncSetUp()
         communicator = WebsocketCommunicator(application, f"/ws/chat/room/{self.product.product_id}/")
         communicator.scope['user'] = AnonymousUser()
@@ -161,9 +158,7 @@ class ChatConsumerTest(TransactionTestCase):
         connected, _ = await communicator.connect()
         self.assertTrue(connected)
 
-        await communicator.send_to(text_data=json.dumps({
-            'message': 'Hello, world!'
-        }))
+        await communicator.send_to(text_data=json.dumps({'message': 'Hello, world!'}))
 
         # First, receive the confirmation message
         confirmation = await communicator.receive_from()
@@ -186,10 +181,7 @@ class ChatConsumerTest(TransactionTestCase):
         connected, _ = await communicator.connect()
         self.assertTrue(connected)
 
-        await communicator.send_to(text_data=json.dumps({
-            'message': 'Hello, buyer!',
-            'recipient': self.user1.username
-        }))
+        await communicator.send_to(text_data=json.dumps({'message': 'Hello, buyer!', 'recipient': self.user1.username}))
 
         # First, receive the confirmation message
         confirmation = await communicator.receive_from()

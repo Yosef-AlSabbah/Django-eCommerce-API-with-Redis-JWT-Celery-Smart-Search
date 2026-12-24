@@ -1,11 +1,11 @@
-from drf_spectacular.utils import extend_schema, OpenApiResponse, extend_schema_view
-from rest_framework import viewsets, status
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from rest_framework import status, viewsets
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Order
 from .permissions import IsAdminOrOwner
-from .serializers import OrderSerializer, OrderCreateSerializer
+from .serializers import OrderCreateSerializer, OrderSerializer
 from .tasks import send_order_confirmation_email
 
 
@@ -30,9 +30,17 @@ from .tasks import send_order_confirmation_email
         },
     ),
     # Staff-only actions
-    update=extend_schema(operation_id="order_update", description="Update an order. Admin access required.", tags=["Orders"]),
-    partial_update=extend_schema(operation_id="order_partial_update", description="Partially update an order. Admin access required.", tags=["Orders"]),
-    destroy=extend_schema(operation_id="order_destroy", description="Delete an order. Admin access required.", tags=["Orders"]),
+    update=extend_schema(
+        operation_id="order_update", description="Update an order. Admin access required.", tags=["Orders"]
+    ),
+    partial_update=extend_schema(
+        operation_id="order_partial_update",
+        description="Partially update an order. Admin access required.",
+        tags=["Orders"],
+    ),
+    destroy=extend_schema(
+        operation_id="order_destroy", description="Delete an order. Admin access required.", tags=["Orders"]
+    ),
 )
 class OrderViewSet(viewsets.ModelViewSet):
     """
@@ -40,6 +48,7 @@ class OrderViewSet(viewsets.ModelViewSet):
     - Users can create, list, and retrieve their own orders.
     - Staff users have full CRUD permissions.
     """
+
     queryset = Order.objects.prefetch_related('items__product', 'user', 'address', 'coupon')
 
     def get_serializer_class(self):

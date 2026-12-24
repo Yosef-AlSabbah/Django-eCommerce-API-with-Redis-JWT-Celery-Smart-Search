@@ -1,15 +1,16 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.core import mail
-from django.utils import timezone
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
-from django.contrib.auth import get_user_model
-from shop.models import Product, Category
-from coupons.models import Coupon
+
 from account.models import Address
+from coupons.models import Coupon
+from shop.models import Category, Product
 
 User = get_user_model()
 
@@ -29,7 +30,7 @@ class OrderIntegrationTest(APITestCase):
             email='testuser@example.com',
             password='testpassword123',
             first_name='Test',
-            last_name='User'
+            last_name='User',
         )
         self.user.is_active = True
         self.user.save()
@@ -44,7 +45,7 @@ class OrderIntegrationTest(APITestCase):
             category=self.category,
             price=Decimal('100.00'),
             stock=10,
-            user=self.user
+            user=self.user,
         )
 
         # Create a coupon
@@ -53,7 +54,7 @@ class OrderIntegrationTest(APITestCase):
             discount=20,  # 20% discount
             active=True,
             valid_from=timezone.now(),
-            valid_to=timezone.now() + timedelta(days=1)
+            valid_to=timezone.now() + timedelta(days=1),
         )
 
         # Create an address
@@ -64,7 +65,7 @@ class OrderIntegrationTest(APITestCase):
             postal_code='1234567890',
             full_address='Azadi St.',
             receiver_name='Test User',
-            receiver_phone='09123456789'
+            receiver_phone='09123456789',
         )
 
     def test_add_to_cart_apply_coupon_create_order(self):

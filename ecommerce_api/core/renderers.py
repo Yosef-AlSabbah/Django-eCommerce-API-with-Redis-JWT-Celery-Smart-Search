@@ -61,8 +61,4 @@ class ApiResponseRenderer(renderers.JSONRenderer):
             )
 
         # Handle success responses (status codes < 400)
-        return super().render(
-            ApiResponse.success(data=data).data,
-            accepted_media_type,
-            renderer_context
-        )
+        return super().render(ApiResponse.success(data=data).data, accepted_media_type, renderer_context)

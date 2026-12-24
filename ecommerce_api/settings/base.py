@@ -83,7 +83,6 @@ CUSTOM_APPS = [
     'cart.apps.CartConfig',  # Cart application for managing shopping carts
     'orders.apps.OrdersConfig',  # Orders application for managing customer orders
     'coupons.apps.CouponsConfig',  # Coupons application for discounts
-
     'chat.apps.ChatConfig',  # Chat application for real-time communication
     'payment.apps.PaymentConfig',  # Payment application for processing transactions
     'account.apps.AccountConfig',  # Account application for user management
@@ -214,20 +213,16 @@ REST_FRAMEWORK = {
 #      ╭──────────────────────────────────────────────────────────╮
 #      │       Configuration for JWT Authentication Tokens        │
 #      ╰──────────────────────────────────────────────────────────╯
-# ━━ THIS SECTION SETS THE DURATION FOR BOTH ACCESS AND REFRESH TOKENS IN THE APPLICATION, USING THE SIMPLE_JWT SETTINGS. ━━
 SIMPLE_JWT = {
     # Sets the lifespan of the access token.
-    # After 15 minutes, the access token will expire, requiring the user to use the refresh token to obtain a new access token.
+    # After it expires, the client uses the refresh token to get a new one.
     'ACCESS_TOKEN_LIFETIME': timedelta(days=15),
-
     # Sets the lifespan of the refresh token.
     # After 7 days, the refresh token will expire, requiring the user to re-authenticate to get a new refresh token.
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-
     # Defines the class used for authentication tokens, specifying AccessToken here
     # as the type of token used by Simple JWT.
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
-
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
 }
@@ -238,65 +233,34 @@ SIMPLE_JWT = {
 # ─────────────── Configure Openapi Schema For A Scalable Ecommerce Api ────────────────
 SPECTACULAR_SETTINGS = {
     "TITLE": "Hypex eCommerce API Documentation",
-    "DESCRIPTION": "A scalable RESTful eCommerce API using Django, JWT auth, Redis caching, Celery for task scheduling, advanced search, tagging, and personalized results.",
+    "DESCRIPTION": "RESTful eCommerce API built with Django, JWT, Redis, Celery and WebSockets.",
     "VERSION": "1.2.6",
     "SERVE_INCLUDE_SCHEMA": True,  # Enables schema serving at runtime
     "SCHEMA_PATH_PREFIX": "/api/v1",  # Filter paths for the documented schema
-
     # Enforce strict validation and clean documentation
     "SORT_OPERATIONS": True,  # Sort operations alphabetically by path and method
     "SORT_SCHEMA_BY_TAGS": True,  # Sort schema tags alphabetically
     "ENUM_NAME_OVERRIDES": {},  # Customize enum names if needed
     "COMPONENT_SPLIT_REQUEST": False,  # Avoid splitting components for requests and responses unnecessarily
-
     # Ensure compatibility with DELETE methods accepting body payloads
     "ENABLE_DELETE_METHODS_WITH_BODY": True,
     # "ENABLE_DELETE_METHODS_WITH_BODY": False,
-
     # Tags and grouping
     "TAGS": [
-        {
-            "name": "User Management",
-            "description": "Endpoints for managing user profiles, accounts, and related data."
-        },
-        {
-            "name": "User Authentication",
-            "description": "Endpoints for user login, logout, and authentication."
-        },
-        {
-            "name": "Payments",
-            "description": "Endpoints for processing and managing payments."
-        },
-        {
-            "name": "Orders",
-            "description": "Endpoints for managing customer orders and order details."
-        },
-        {
-            "name": "Coupons",
-            "description": "Endpoints for creating and managing discount coupons."
-        },
-        {
-            "name": "Categories",
-            "description": "Endpoints for managing product categories."
-        },
-        {
-            "name": "Chat",
-            "description": "Endpoints for real-time communication and chat functionality."
-        },
-        {
-            "name": "Cart",
-            "description": "Endpoints for managing the shopping cart."
-        },
-        {
-            "name": "Reviews",
-            "description": "Endpoints for managing product reviews."
-        }
+        {"name": "User Management", "description": "Endpoints for managing user profiles, accounts, and related data."},
+        {"name": "User Authentication", "description": "Endpoints for user login, logout, and authentication."},
+        {"name": "Payments", "description": "Endpoints for processing and managing payments."},
+        {"name": "Orders", "description": "Endpoints for managing customer orders and order details."},
+        {"name": "Coupons", "description": "Endpoints for creating and managing discount coupons."},
+        {"name": "Categories", "description": "Endpoints for managing product categories."},
+        {"name": "Chat", "description": "Endpoints for real-time communication and chat functionality."},
+        {"name": "Cart", "description": "Endpoints for managing the shopping cart."},
+        {"name": "Reviews", "description": "Endpoints for managing product reviews."},
     ],
     # Authentication configuration
     "SECURITY": [
         {"bearerAuth": []},  # Assuming you're using Bearer/Token-based authentication
     ],
-
     # Deprecation warnings
     "APPEND_PATH_TO_TAGS": False,  # Do not append path to tags; keeps tags clean
     "SCHEMA_EXTENSIONS": [],  # Add custom schema extensions if needed
@@ -307,9 +271,7 @@ SPECTACULAR_SETTINGS = {
 #      ╰──────────────────────────────────────────────────────────╯
 # ──────────────── Set Up Redis As The Default Cache Backend For Django ────────────────
 REDIS_URL = env('REDIS_URL')
-CACHES = {
-    "default": env.cache('REDIS_URL')
-}
+CACHES = {"default": env.cache('REDIS_URL')}
 
 #      ╭──────────────────────────────────────────────────────────╮
 #      │           Configure Redis for Django Channels            │
@@ -381,15 +343,12 @@ DJOSER = {
     'SEND_ACTIVATION_EMAIL': True,  # Send activation email upon registration
     'SEND_CONFIRMATION_EMAIL': True,  # Send confirmation email for actions like password changes
     'ACTIVATION_URL': 'auth/activate/{uid}/{token}',  # URL endpoint for account activation
-
     # URL endpoints for password reset and username reset confirmations
     'PASSWORD_RESET_CONFIRM_URL': 'password/reset/confirm/{uid}/{token}',
     'USERNAME_RESET_CONFIRM_URL': 'username/reset/confirm/{uid}/{token}',
-
     'PASSWORD_RESET_SHOW_EMAIL': True,  # Show email in the password reset form
     'USERNAME_CHANGED_EMAIL_CONFIRMATION': True,  # Send confirmation email if username is changed
     'PASSWORD_CHANGED_EMAIL_CONFIRMATION': True,  # Send confirmation email if password is changed
-
     # Require password retype during user creation for verification
     'USER_CREATE_PASSWORD_RETYPE': True,
 }
@@ -422,10 +381,13 @@ SESSION_SAVE_EVERY_REQUEST = True  # Ensure sessions are saved on every request
 CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = False
 CSRF_COOKIE_HTTPONLY = False  # Explicitly set for compatibility
-CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[
-    'http://localhost:3000',
-    'http://localhost:8000',
-])
+CSRF_TRUSTED_ORIGINS = env.list(
+    'CSRF_TRUSTED_ORIGINS',
+    default=[
+        'http://localhost:3000',
+        'http://localhost:8000',
+    ],
+)
 
 #      ╭──────────────────────────────────────────────────────────╮
 #      │                         Logging                          │

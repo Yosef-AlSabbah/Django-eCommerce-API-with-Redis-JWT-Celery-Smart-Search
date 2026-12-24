@@ -1,12 +1,12 @@
-
 from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
-from shop.models import Category, Product, Review, Attribute, ProductAttribute
 from orders.models import Order, OrderItem
+from shop.models import Attribute, Category, Product, Review
 
 User = get_user_model()
 
@@ -15,7 +15,9 @@ class CategoryViewSetTest(APITestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = User.objects.create_user(username='testuser', email='test@example.com', password='password')
-        self.admin_user = User.objects.create_superuser(username='admin', email='admin@example.com', password='password')
+        self.admin_user = User.objects.create_superuser(
+            username='admin', email='admin@example.com', password='password'
+        )
         self.category = Category.objects.create(name='Test Category')
         self.attribute = Attribute.objects.create(name='Color')
         self.category.attributes.add(self.attribute)
@@ -36,7 +38,6 @@ class CategoryViewSetTest(APITestCase):
         self.assertIn('attributes', response.data)
         self.assertEqual(len(response.data['attributes']), 1)
         self.assertEqual(response.data['attributes'][0]['name'], 'Color')
-
 
     def test_create_category_as_admin(self):
         self.client.force_authenticate(user=self.admin_user)
@@ -69,7 +70,12 @@ class ProductViewSetTest(APITestCase):
         self.user2 = User.objects.create_user(username='user2', email='user2@example.com', password='password')
         self.category = Category.objects.create(name='Test Category')
         self.product = Product.objects.create(
-            name='Test Product', description='A test product', price=10, stock=5, category=self.category, user=self.user1
+            name='Test Product',
+            description='A test product',
+            price=10,
+            stock=5,
+            category=self.category,
+            user=self.user1,
         )
         self.list_url = reverse('api-v1:product-list')
         self.detail_url = reverse('api-v1:product-detail', kwargs={'slug': self.product.slug})
@@ -87,12 +93,15 @@ class ProductViewSetTest(APITestCase):
     def test_create_product(self):
         self.client.force_authenticate(user=self.user1)
         data = {
-            'name': 'New Product', 'description': 'A new product', 'price': 20.00, 'stock': 10,
+            'name': 'New Product',
+            'description': 'A new product',
+            'price': 20.00,
+            'stock': 10,
             'category': self.category.slug,
             'attributes_data': [
                 {'attribute_name': 'Weight', 'value': '1kg'},
-                {'attribute_name': 'Color', 'value': 'Blue'}
-            ]
+                {'attribute_name': 'Color', 'value': 'Blue'},
+            ],
         }
         response = self.client.post(self.list_url, data, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -127,13 +136,20 @@ class ReviewViewSetTest(APITestCase):
         self.user2 = User.objects.create_user(username='user2', email='user2@example.com', password='password')
         self.category = Category.objects.create(name='Test Category')
         self.product = Product.objects.create(
-            name='Test Product', description='A test product', price=10, stock=5, category=self.category, user=self.user1
+            name='Test Product',
+            description='A test product',
+            price=10,
+            stock=5,
+            category=self.category,
+            user=self.user1,
         )
         self.order = Order.objects.create(user=self.user1)
         OrderItem.objects.create(order=self.order, product=self.product, quantity=1)
         self.review = Review.objects.create(product=self.product, user=self.user1, rating=5, comment='Great!')
         self.list_url = reverse('api-v1:product-reviews-list', kwargs={'product_slug': self.product.slug})
-        self.detail_url = reverse('api-v1:product-reviews-detail', kwargs={'product_slug': self.product.slug, 'pk': self.review.pk})
+        self.detail_url = reverse(
+            'api-v1:product-reviews-detail', kwargs={'product_slug': self.product.slug, 'pk': self.review.pk}
+        )
 
     def test_list_reviews(self):
         response = self.client.get(self.list_url)

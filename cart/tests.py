@@ -1,29 +1,21 @@
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase, APIClient
+from rest_framework.test import APIClient, APITestCase
 
-from shop.models import Product, Category
+from shop.models import Category, Product
 
 User = get_user_model()
 
 
 class CartTests(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            password='testpassword'
-        )
+        self.user = User.objects.create_user(username='testuser', email='test@example.com', password='testpassword')
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
         self.category = Category.objects.create(name='Test Category')
         self.product = Product.objects.create(
-            name='Test Product',
-            category=self.category,
-            price=10.00,
-            stock=10,
-            user=self.user
+            name='Test Product', category=self.category, price=10.00, stock=10, user=self.user
         )
 
     def test_add_to_cart(self):

@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F
 from django.utils.timezone import now
@@ -12,7 +12,7 @@ class Coupon(models.Model):
     discount = models.IntegerField(
         validators=[MinValueValidator(0), MaxValueValidator(100)],
         help_text="Percentage value (0 to 100)",
-        verbose_name="Discount Percentage"
+        verbose_name="Discount Percentage",
     )
     max_usage = models.PositiveIntegerField(default=1, verbose_name="Maximum Usage")
     usage_count = models.PositiveIntegerField(default=0, editable=False, verbose_name="Usage Count")
@@ -21,7 +21,7 @@ class Coupon(models.Model):
         decimal_places=2,
         default=0.00,
         validators=[MinValueValidator(0.00)],
-        verbose_name="Minimum Purchase Amount"
+        verbose_name="Minimum Purchase Amount",
     )
     active = models.BooleanField(default=True, verbose_name="Is Active")
 

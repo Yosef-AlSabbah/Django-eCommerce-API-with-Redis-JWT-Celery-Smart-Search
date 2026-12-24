@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import Any
 
 from rest_framework import status
 from rest_framework.response import Response
@@ -13,10 +13,7 @@ class ApiResponse:
 
     @staticmethod
     def success(
-            data: Any = None,
-            message: str = "Success",
-            status_code: int = status.HTTP_200_OK,
-            meta: Optional[Dict] = None
+        data: Any = None, message: str = "Success", status_code: int = status.HTTP_200_OK, meta: dict | None = None
     ) -> Response:
         """
         Generate a standardized success response.
@@ -43,9 +40,7 @@ class ApiResponse:
 
     @staticmethod
     def error(
-            message: str = "An error occurred",
-            status_code: int = status.HTTP_400_BAD_REQUEST,
-            errors: Optional[Dict] = None
+        message: str = "An error occurred", status_code: int = status.HTTP_400_BAD_REQUEST, errors: dict | None = None
     ) -> Response:
         """
         Generate a standardized error response.
@@ -83,9 +78,9 @@ class ApiResponse:
             return ApiResponse.error(
                 message=drf_response.data.get('detail', 'An error occurred'),  # Extract error message or use default
                 status_code=drf_response.status_code,  # Use the status code from the DRF response
-                errors=drf_response.data  # Include the error details from the DRF response
+                errors=drf_response.data,  # Include the error details from the DRF response
             )
         return ApiResponse.success(
             data=drf_response.data,  # Include the data from the DRF response
-            status_code=drf_response.status_code  # Use the status code from the DRF response
+            status_code=drf_response.status_code,  # Use the status code from the DRF response
         )

@@ -1,4 +1,5 @@
 from django.urls import path
+
 from .views import RequestOTP, VerifyOTP
 
 app_name = 'sms'

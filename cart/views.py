@@ -1,10 +1,9 @@
 from logging import getLogger
 
 from django.shortcuts import get_object_or_404
-from django.utils.decorators import method_decorator
 from drf_spectacular.utils import (
-    extend_schema,
     OpenApiResponse,
+    extend_schema,
     extend_schema_view,
 )
 from rest_framework import status, viewsets
@@ -12,8 +11,9 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from shop.models import Product
+
 from .cart import Cart
-from .serializers import CartSerializer, AddToCartSerializer
+from .serializers import AddToCartSerializer, CartSerializer
 
 logger = getLogger(__name__)
 
@@ -24,10 +24,7 @@ logger = getLogger(__name__)
         description="Retrieve the cart details, including all items and the total price.",
         tags=["Cart"],
         responses={
-            200: OpenApiResponse(
-                response=CartSerializer,
-                description="Cart details retrieved successfully."
-            ),
+            200: OpenApiResponse(response=CartSerializer, description="Cart details retrieved successfully."),
         },
     ),
     add_to_cart=extend_schema(
@@ -55,6 +52,7 @@ class CartViewSet(viewsets.ViewSet):
     """
     A viewset for viewing and editing cart items.
     """
+
     queryset = None
     lookup_field = 'product_id'
     lookup_url_kwarg = 'product_id'
@@ -68,10 +66,7 @@ class CartViewSet(viewsets.ViewSet):
         description="Get the current cart contents with total price.",
         tags=["Cart"],
         responses={
-            200: OpenApiResponse(
-                response=CartSerializer,
-                description="Cart details retrieved successfully."
-            ),
+            200: OpenApiResponse(response=CartSerializer, description="Cart details retrieved successfully."),
         },
     )
     def list(self, request, *args, **kwargs):
@@ -128,15 +123,8 @@ class CartViewSet(viewsets.ViewSet):
 
         if serializer.is_valid():
             data = serializer.validated_data
-            cart.add(
-                product=product,
-                quantity=data.get('quantity', 1),
-                override_quantity=data.get('override', False)
-            )
-            return Response(
-                {'message': 'Product added/updated in cart'},
-                status=status.HTTP_200_OK
-            )
+            cart.add(product=product, quantity=data.get('quantity', 1), override_quantity=data.get('override', False))
+            return Response({'message': 'Product added/updated in cart'}, status=status.HTTP_200_OK)
         else:
             logger.error(f"Invalid data provided in cart post: {serializer.errors}")
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -166,10 +154,7 @@ class CartViewSet(viewsets.ViewSet):
         product = get_object_or_404(Product, product_id=product_id)
         try:
             cart.remove(product)
-            return Response(
-                {'message': 'Product removed from cart'},
-                status=status.HTTP_200_OK
-            )
+            return Response({'message': 'Product removed from cart'}, status=status.HTTP_200_OK)
         except Exception as e:
             logger.error(f"Error removing product from cart: {e}", exc_info=True)
             raise
