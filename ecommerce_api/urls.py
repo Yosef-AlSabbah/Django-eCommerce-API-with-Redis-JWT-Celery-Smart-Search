@@ -24,6 +24,7 @@ from django.views.decorators.http import require_http_methods
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
 from account.views import ActivateView
+from ecommerce_api.core.health import readiness
 from shop.feeds import TrendingProductsFeed
 from shop.sitemaps import ProductSitemap
 
@@ -53,6 +54,7 @@ def api_root(request):
 
 urlpatterns = [
     path('', api_root, name='api-root'),  # Handle root path requests
+    path('health/ready/', readiness, name='readiness'),
     path('auth/', include('account.urls', namespace='auth')),
     path('sms/', include('sms.urls', namespace='sms')),
     path('shipping/', include('shipping.urls', namespace='shipping')),

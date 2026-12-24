@@ -269,6 +269,9 @@ SPECTACULAR_SETTINGS = {
         {"name": "Cart", "description": "Endpoints for managing the shopping cart."},
         {"name": "Addresses", "description": "Delivery addresses of the current user."},
         {"name": "Shipping", "description": "Cities and shipping costs."},
+        {"name": "Products", "description": "Products, search and recommendations."},
+        {"name": "Wishlist", "description": "Saved products of the current user."},
+        {"name": "Reports", "description": "Numbers for staff."},
         {"name": "Reviews", "description": "Endpoints for managing product reviews."},
     ],
     # Authentication configuration

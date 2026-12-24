@@ -1,9 +1,10 @@
 import json
+from unittest.mock import patch
 
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
 from ecommerce_api.asgi import application
@@ -62,3 +63,21 @@ class WebSocketTest(TransactionTestCase):
             await socket.send_to(text_data=text)
             self.assertIn('error', await socket.receive_json_from())
             await socket.disconnect()
+
+
+class ReadinessTest(TestCase):
+    @patch('ecommerce_api.core.health.check_redis')
+    def test_it_names_what_is_missing(self, check_redis):
+        response = self.client.get('/health/ready/')
+        self.assertEqual((response.status_code, response.json()['status']), (200, 'ok'))
+        check_redis.side_effect = ConnectionError('secret-host refused')
+        with self.assertLogs('ecommerce_api.core.health', 'ERROR'):
+            response = self.client.get('/health/ready/')
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['checks'], {'database': 'ok', 'redis': 'unavailable'})
+        self.assertNotContains(response, 'secret-host', status_code=503)
+
+
+class LivenessTest(SimpleTestCase):
+    def test_it_needs_no_service_and_no_allowed_host(self):
+        self.assertEqual(self.client.get('/health/live/', HTTP_HOST='10.0.0.1').status_code, 200)
