@@ -5,6 +5,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+REQUEST_TIMEOUT = 10  # seconds
+
 
 class ShippingProvider(ABC):
     @abstractmethod
@@ -56,7 +58,7 @@ class PostexShippingProvider(ShippingProvider):
         }
         logger.info(f"Creating Postex shipment for order {order.order_id}: {data}")
         try:
-            response = requests.post(f'{self.api_url}/v1/parcels/bulk', json=data, headers=self._get_headers())
+            response = requests.post(f'{self.api_url}/v1/parcels/bulk', json=data, headers=self._get_headers(), timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info(f"Postex shipment response for order {order.order_id}: {response.json()}")
             return response.json()
@@ -68,7 +70,7 @@ class PostexShippingProvider(ShippingProvider):
         logger.info(f"Getting Postex shipment tracking for tracking_code {tracking_code}")
         try:
             # The documentation is a bit ambiguous here, assuming courier is 'postex'
-            response = requests.get(f'{self.api_url}/v1/tracking/events/postex/{tracking_code}', headers=self._get_headers())
+            response = requests.get(f'{self.api_url}/v1/tracking/events/postex/{tracking_code}', headers=self._get_headers(), timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info(f"Postex shipment tracking response for tracking_code {tracking_code}: {response.json()}")
             return response.json()
@@ -89,7 +91,7 @@ class PostexShippingProvider(ShippingProvider):
         }
         logger.info(f"Getting Postex shipping quote for order {order.order_id}: {data}")
         try:
-            response = requests.post(f'{self.api_url}/v1/shipping/quotes', json=data, headers=self._get_headers())
+            response = requests.post(f'{self.api_url}/v1/shipping/quotes', json=data, headers=self._get_headers(), timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info(f"Postex shipping quote response for order {order.order_id}: {response.json()}")
             return response.json()
@@ -100,7 +102,7 @@ class PostexShippingProvider(ShippingProvider):
     def cancel_shipment(self, tracking_code):
         logger.info(f"Canceling Postex shipment for tracking_code {tracking_code}")
         try:
-            response = requests.delete(f'{self.api_url}/v1/parcels/{tracking_code}', headers=self._get_headers())
+            response = requests.delete(f'{self.api_url}/v1/parcels/{tracking_code}', headers=self._get_headers(), timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info(f"Postex shipment cancellation response for tracking_code {tracking_code}: {response.json()}")
             return response.json()
@@ -111,7 +113,7 @@ class PostexShippingProvider(ShippingProvider):
     def get_cities(self):
         logger.info("Getting Postex city list")
         try:
-            response = requests.get(f'{self.api_url}/v1/locality/cities/all', headers=self._get_headers())
+            response = requests.get(f'{self.api_url}/v1/locality/cities/all', headers=self._get_headers(), timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info("Successfully retrieved Postex city list")
             return response.json()

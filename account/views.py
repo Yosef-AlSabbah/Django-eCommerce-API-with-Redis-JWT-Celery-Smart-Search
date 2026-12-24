@@ -1,5 +1,5 @@
 from logging import getLogger
-import random
+import secrets
 from datetime import timedelta
 
 from django.conf import settings
@@ -384,7 +384,7 @@ class ActivateView(View):
 
 
 def generate_otp():
-    return str(random.randint(100000, 999999))
+    return str(secrets.randbelow(900000) + 100000)
 
 
 class RequestOTP(APIView):
@@ -396,7 +396,7 @@ class RequestOTP(APIView):
         otp_code = generate_otp()
         expires_at = timezone.now() + timedelta(minutes=5)
 
-        otp = OTPCode.objects.create(phone=phone, code=otp_code, expires_at=expires_at)
+        OTPCode.objects.create(phone=phone, code=otp_code, expires_at=expires_at)
 
         sms_provider = SmsIrProvider()
         template_id = settings.SMS_IR_OTP_TEMPLATE_ID

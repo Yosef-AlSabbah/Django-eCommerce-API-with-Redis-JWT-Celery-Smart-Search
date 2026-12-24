@@ -1,0 +1,12 @@
+# Tools for development and tests. After a change run:
+#   uv pip compile requirements-dev.in -o requirements-dev.txt
+-r requirements.txt
+coverage[toml]
+django-debug-toolbar~=5.1
+django-extensions~=4.1
+pre-commit
+pytest
+pytest-cov
+pytest-django
+pytest-xdist
+ruff

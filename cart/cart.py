@@ -1,158 +1,99 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 
 from coupons.models import Coupon
 from shop.models import Product
 
+CENT = Decimal('0.01')
+
 
 class Cart:
+    """
+    Shopping cart stored in the session.
+
+    The session holds product ids and quantities. Names, prices and stock are always read from the
+    database, so the cart shows what the customer would really pay.
+    """
+
     def __init__(self, request):
-        """
-        Initialize the cart object by associating it with the current session.
-
-        Args:
-            request: The HTTP request object, which contains the session data.
-
-        Attributes:
-            session: The current session object.
-            cart: A dictionary representing the cart stored in the session.
-        """
         self.session = request.session
         cart = self.session.get(settings.CART_SESSION_ID)
         if not cart:
-            # save an empty cart in the session
             cart = self.session[settings.CART_SESSION_ID] = {}
         self.cart = cart
-        # store current applied coupon
         self.coupon_id = self.session.get('coupon_id')
+        self._products = None
+
+    @property
+    def products(self):
+        """The products in the cart by id. Products that were deleted in the meantime are left out."""
+        if self._products is None:
+            products = Product.objects.filter(product_id__in=self.cart.keys()).prefetch_related(
+                'category__attributes', 'tags', 'attributes__attribute'
+            )
+            self._products = {str(product.product_id): product for product in products}
+        return self._products
 
     def add(self, product, quantity=1, override_quantity=False):
-        """
-        Add a product to the cart or update its quantity.
-
-        Args:
-            product: The product object to add or update in the cart.
-            quantity: The number of units of the product to add (default is 1).
-            override_quantity: If True, replace the current quantity with the given quantity.
-                               If False, increment the current quantity by the given amount.
-        """
-        product_id = str(product.product_id)
-        if product_id not in self.cart:
-            self.cart[product_id] = {
-                'quantity': 0,
-                'price': str(product.price)
-            }
-        if override_quantity:
-            self.cart[product_id]['quantity'] = quantity
-        else:
-            self.cart[product_id]['quantity'] += quantity
+        """Add a product, or replace its quantity if `override_quantity` is set."""
+        item = self.cart.setdefault(str(product.product_id), {'quantity': 0})
+        item['quantity'] = quantity if override_quantity else item['quantity'] + quantity
+        item['price'] = str(product.price)
         self.save()
 
-    def remove(self, product):
-        """
-        Remove a product from the cart.
+    def quantity_of(self, product):
+        return self.cart.get(str(product.product_id), {}).get('quantity', 0)
 
-        Args:
-            product: The product object to remove from the cart.
-        """
-        product_id = str(product.product_id)
-        if product_id in self.cart:
-            del self.cart[product_id]
+    def remove(self, product):
+        if self.cart.pop(str(product.product_id), None) is not None:
             self.save()
 
     def __iter__(self):
-        """
-        Iterate over the items in the cart and retrieve the associated product objects
-        from the database. Each item includes the product details, price, quantity,
-        and total price.
-        """
-        product_ids = self.cart.keys()
-        # get the product objects and add them to the cart
-        products = Product.objects.filter(product_id__in=product_ids)
-        cart = self.cart.copy()
-        for product in products:
-            cart[str(product.product_id)]['product'] = product
-        for item in cart.values():
-            item['price'] = Decimal(item['price'])
-            item['total_price'] = item['price'] * item['quantity']
-            yield item
+        """Yield a dictionary with the product, price, quantity and total price of every item."""
+        for product_id, item in self.cart.items():
+            product = self.products.get(product_id)
+            if product is not None:
+                yield {
+                    'product': product,
+                    'quantity': item['quantity'],
+                    'price': product.price,
+                    'total_price': product.price * item['quantity'],
+                }
 
     def __len__(self):
-        """
-        Return the total number of items in the cart.
-
-        Returns:
-            int: The total quantity of all products in the cart.
-        """
-        return sum(item['quantity'] for item in self.cart.values())
+        """The total number of units in the cart."""
+        return sum(item['quantity'] for item in self)
 
     def get_total_price(self):
-        """
-        Calculate the total price of all items in the cart.
-
-        Returns:
-            Decimal: The total price of all items in the cart.
-        """
-        return sum(
-            Decimal(item['price']) * item['quantity']
-            for item in self.cart.values()
-        )
+        return sum((item['total_price'] for item in self), Decimal(0))
 
     def save(self):
-        """
-        Mark the session as modified to ensure the cart data is saved.
-        """
         self.session.modified = True
+        self._products = None
 
     def clear(self):
-        """
-        Clear all items from the cart by removing it from the session.
-        """
-        del self.session[settings.CART_SESSION_ID]
-        del self.coupon_id
+        """Remove the items and the coupon."""
+        self.session.pop(settings.CART_SESSION_ID, None)
+        self.session.pop('coupon_id', None)
+        self.cart = {}
+        self.coupon_id = None
         self.save()
 
     @property
     def coupon(self):
-        """
-        Retrieve the currently applied coupon.
-
-        Returns:
-            Coupon: The applied coupon object if it exists and is valid.
-            None: If no coupon is applied or the coupon does not exist.
-        """
+        """The coupon applied to this cart, or None."""
         if self.coupon_id:
-            try:
-                return Coupon.objects.get(id=self.coupon_id)
-
-            except Coupon.DoesNotExist:
-                pass
+            return Coupon.objects.filter(id=self.coupon_id).first()
         return None
 
     def get_discount(self, coupon=None):
-        """
-        Calculate the discount amount based on the provided coupon.
-        If no coupon is provided, it uses the coupon from the session.
-
-        Args:
-            coupon (Coupon, optional): The coupon object to apply. Defaults to None.
-
-        Returns:
-            Decimal: The discount amount to be subtracted from the total price.
-        """
-        applied_coupon = coupon if coupon is not None else self.coupon
-        if applied_coupon:
-            return (
-                applied_coupon.discount / Decimal(100)
-            ) * self.get_total_price()
-        return Decimal(0)
+        """The discount given by `coupon`, or by the coupon applied to this cart."""
+        coupon = coupon or self.coupon
+        if coupon is None:
+            return Decimal(0)
+        discount = self.get_total_price() * coupon.discount / Decimal(100)
+        return discount.quantize(CENT, rounding=ROUND_HALF_UP)
 
     def get_total_price_after_discount(self):
-        """
-        Calculate the total price of the cart after applying the discount.
-
-        Returns:
-            Decimal: The total price after the discount is applied.
-        """
         return self.get_total_price() - self.get_discount()

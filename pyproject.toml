@@ -1,0 +1,33 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "ecommerce_api.settings.test"
+python_files = ["tests.py", "test_*.py"]
+addopts = "--strict-markers"
+
+[tool.coverage.run]
+branch = true
+source = ["."]
+omit = ["*/migrations/*", "*/tests.py", "*/tests/*", "manage.py", "ecommerce_api/settings/*"]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S"]
+ignore = [
+    "DJ001",  # Nullable text columns exist already; changing them would need data migrations.
+    "DJ012",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"ecommerce_api/settings/*" = ["F403", "F405", "E402"]
+"**/tests.py" = ["S"]
+"**/tests/*" = ["S"]
+
+[tool.ruff.format]
+quote-style = "preserve"

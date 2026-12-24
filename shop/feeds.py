@@ -8,7 +8,7 @@ from .models import Product
 
 class TrendingProductsFeed(Feed):
     title = 'eCommerce API - Trending'
-    link = reverse_lazy('api-v1:products-list')
+    link = reverse_lazy('api-v1:product-list')
     description = 'Trending Products for this week'
 
     def items(self):

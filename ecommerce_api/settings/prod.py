@@ -1,17 +1,26 @@
+"""Settings for production. Everything that differs between deployments comes from the environment."""
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *
 
 DEBUG = False
 
-ADMINS = [
-    ('Yousef Y', 'hypexstore@gmail.com'),
-]
+if SECRET_KEY.startswith('django-insecure'):
+    raise ImproperlyConfigured('Set SECRET_KEY to a long random value before running with DEBUG=False.')
 
-ALLOWED_HOSTS = ['eCommerce.com', 'www.eCommerce.com', 'web']
+# Comma-separated "Name <address>" entries that receive error reports.
+ADMINS = [parts for parts in getaddresses(env.list('ADMINS', default=[])) if parts[1]]
 
-CORS_ALLOWED_ORIGINS = [
-    "https://your-frontend-domain.com",
-]
+# Turn this off only when the site is really served over plain HTTP, for example on a local machine.
+USE_HTTPS = env.bool('USE_HTTPS', default=True)
 
-REDIS_URL = 'redis://cache:6379'
-CACHES['default']['LOCATION'] = REDIS_URL
-# CHANNEL_LAYERS['default']['CONFIG']['hosts'] = [REDIS_URL]
+SECURE_SSL_REDIRECT = USE_HTTPS
+SESSION_COOKIE_SECURE = USE_HTTPS
+CSRF_COOKIE_SECURE = USE_HTTPS
+SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=3600 if USE_HTTPS else 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
+SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
+
+# Trust X-Forwarded-Proto only behind a proxy that always sets it, like the bundled nginx.
+if env.bool('BEHIND_PROXY', default=False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

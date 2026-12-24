@@ -1,6 +1,8 @@
-from decimal import Decimal
-from django.utils import timezone
 from datetime import timedelta
+from decimal import Decimal
+
+from django.core import mail
+from django.utils import timezone
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -23,6 +25,7 @@ class OrderIntegrationTest(APITestCase):
         """
         # Create a user
         self.user = User.objects.create_user(
+            username='testuser',
             email='testuser@example.com',
             password='testpassword123',
             first_name='Test',
@@ -41,11 +44,7 @@ class OrderIntegrationTest(APITestCase):
             category=self.category,
             price=Decimal('100.00'),
             stock=10,
-            user=self.user,
-            weight=1.0,
-            length=1.0,
-            width=1.0,
-            height=1.0
+            user=self.user
         )
 
         # Create a coupon
@@ -82,7 +81,6 @@ class OrderIntegrationTest(APITestCase):
         # 1. Add product to cart
         add_to_cart_url = reverse('api-v1:cart-add', kwargs={'product_id': self.product.product_id})
         response = self.client.post(add_to_cart_url, {'quantity': 2, 'override': True}, format='json')
-        print(response.content)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(self.client.session['cart'][str(self.product.product_id)]['quantity'], 2)
 
@@ -99,7 +97,7 @@ class OrderIntegrationTest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         # 4. Verify the order
-        self.assertEqual(response.data['user'], self.user.get_full_name())
+        self.assertEqual(response.data['user'], self.user.username)
         self.assertEqual(response.data['coupon'], self.coupon.code)
 
         # Check subtotal (2 * 100)
@@ -120,3 +118,9 @@ class OrderIntegrationTest(APITestCase):
 
         # Verify cart is cleared
         self.assertNotIn('cart', self.client.session)
+        self.assertNotIn('coupon_id', self.client.session)
+
+        # Verify the confirmation e-mail
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn(response.data['order_id'], mail.outbox[0].body)

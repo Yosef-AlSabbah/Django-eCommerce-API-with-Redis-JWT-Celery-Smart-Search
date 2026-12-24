@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from asgiref.sync import sync_to_async
 from channels.testing import WebsocketCommunicator
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -124,7 +124,7 @@ class ProductChatAPIViewTest(TestCase):
         self.assertEqual(contents(outsider), [])
 
 
-class ChatConsumerTest(TestCase):
+class ChatConsumerTest(TransactionTestCase):
     async def asyncSetUp(self):
         User = get_user_model()
         self.user1 = await sync_to_async(User.objects.create_user)(username='user1', email='user1@test.com', password='password')

@@ -1,35 +1,28 @@
-# Pull official base Python Docker image
-FROM python:3.13.3-slim
+FROM python:3.13-slim
 
-# Install system dependencies
-# This layer is cached unless the base image or the list of packages changes
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    python-dev-is-python3 \
-    libpq-dev \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
 
-# Set environment variables
-# These layers are cached as they don't depend on external files
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-
-# Set work directory
-# This layer is cached unless the work directory path changes
 WORKDIR /code
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# Every dependency has a binary wheel, so no compiler is needed. This layer is cached until the
+# requirements change.
+ARG REQUIREMENTS=requirements.txt
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install -r ${REQUIREMENTS}
 
-# Install dependencies
-# Copying `requirements.txt` first ensures this layer is cached if dependencies don't change
-COPY requirements.txt .
-RUN uv pip install --upgrade pip -r requirements.txt --system
-
-# Copy the Django project
-# This layer is rebuilt only if the project files change
 COPY . .
 
-# Expose the application port
-# This layer is cached unless the exposed port changes
+# Run as an unprivileged user that can write only to the static files and the uploads.
+RUN useradd --create-home --uid 1000 app \
+    && mkdir -p staticfiles media \
+    && chown app:app staticfiles media \
+    && chmod +x entrypoint.sh
+USER app
+
 EXPOSE 8000
+
+# ASGI server: it answers HTTP requests and the WebSocket routes.
+CMD ["uvicorn", "ecommerce_api.asgi:application", "--host", "0.0.0.0", "--port", "8000"]

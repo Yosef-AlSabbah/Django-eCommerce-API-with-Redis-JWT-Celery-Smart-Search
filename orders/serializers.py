@@ -59,9 +59,8 @@ class OrderCreateSerializer(serializers.Serializer):
         Validate that the address exists and belongs to the current user.
         """
         user = self.context['request'].user
-        try:
-            address = Address.objects.get(id=value, user=user)
-        except Address.DoesNotExist:
+        address = Address.objects.filter(id=value, user=user).first()
+        if address is None:
             raise ValidationError('The selected address is invalid.')
         return address
 
@@ -72,14 +71,17 @@ class OrderCreateSerializer(serializers.Serializer):
         cart = Cart(self.context['request'])
         coupon_code = data.get('coupon_code')
 
-        if not coupon_code:
+        if coupon_code:
+            coupon = Coupon.objects.filter(code__iexact=coupon_code, active=True).first()
+            if coupon is None:
+                raise ValidationError({'coupon_code': 'The entered coupon is invalid.'})
+        else:
+            # Without a code in the request, use the coupon that was applied to the cart.
+            coupon = cart.coupon
+
+        if coupon is None:
             data['coupon'] = None
             return data
-
-        try:
-            coupon = Coupon.objects.get(code__iexact=coupon_code, active=True)
-        except Coupon.DoesNotExist:
-            raise ValidationError({'coupon_code': 'The entered coupon is invalid.'})
 
         if not coupon.is_valid():
             raise ValidationError({'coupon_code': 'Coupon is not valid at this time.'})
