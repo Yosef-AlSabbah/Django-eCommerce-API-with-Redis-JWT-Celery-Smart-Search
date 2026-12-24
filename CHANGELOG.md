@@ -58,6 +58,10 @@ All notable changes to this project are documented in this file. The format is b
 - An `Idempotency-Key` header for new orders. A repeated request returns the first order.
 - E-mails to customers when an order is shipped or canceled, and to sellers when a product is running out
   (`LOW_STOCK_THRESHOLD`).
+- `PAYMENT_GATEWAY` and `SHIPPING_PROVIDER` choose the providers for new orders, and `PAYMENT_GATEWAYS` and
+  `SHIPPING_PROVIDERS` list the ones that exist. Projects can add their own.
+- Stand-ins for both in development, so that a complete order can be tried without any account. The
+  production settings refuse them.
 
 ### Fixed
 

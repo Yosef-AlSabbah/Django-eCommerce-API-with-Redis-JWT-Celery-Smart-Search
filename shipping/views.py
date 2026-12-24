@@ -1,5 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.http import Http404
@@ -12,9 +13,8 @@ from ecommerce_api.core.api_standard_response import ApiResponse
 from orders.models import Order
 from payment.models import Payment
 
-from .providers import PostexShippingProvider
+from .providers import get_provider
 
-CITIES_CACHE_KEY = 'shipping:postex:cities'
 CITIES_CACHE_TIMEOUT = 60 * 60 * 24
 
 
@@ -28,14 +28,15 @@ class CityListAPIView(APIView):
         responses={200: OpenApiResponse(description='The answer of the shipping provider.')},
     )
     def get(self, request):
-        cities = cache.get(CITIES_CACHE_KEY)
+        cache_key = f'shipping:{settings.SHIPPING_PROVIDER}:cities'
+        cities = cache.get(cache_key)
         if cities is None:
-            cities = PostexShippingProvider().get_cities()
+            cities = get_provider().get_cities()
             if cities.get('error'):
                 return ApiResponse.error(
                     message='Failed to get city list', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
                 )
-            cache.set(CITIES_CACHE_KEY, cities, CITIES_CACHE_TIMEOUT)
+            cache.set(cache_key, cities, CITIES_CACHE_TIMEOUT)
         return ApiResponse.success(data=cities)
 
 
@@ -62,7 +63,7 @@ class CalculateShippingCostAPIView(APIView):
         if error:
             return ApiResponse.error(message=error, status_code=status.HTTP_400_BAD_REQUEST)
 
-        response = PostexShippingProvider().get_shipping_quote(order)
+        response = get_provider().get_shipping_quote(order)
         try:
             # Assuming the first quote is the desired one
             quote = response['data'][0]['price']

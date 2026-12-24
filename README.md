@@ -37,7 +37,8 @@ command, and needs no paid service to try out.
 - Percentage coupons with a validity period, usage limit and minimum purchase
 - Orders with stock checks, discount, tax and shipping cost, safe to repeat after a lost connection
 - Status history, cancellation and refund records. Unpaid orders can expire, and sellers hear about low stock
-- Payments with [Zibal](https://zibal.ir) and shipments with [Postex](https://postex.ir)
+- Payments with [Zibal](https://zibal.ir) and shipments with [Postex](https://postex.ir). You can add
+  other providers, and stand-ins let you try everything locally
 
 **Accounts and messages**
 
@@ -200,7 +201,12 @@ all of them. The ones that matter first:
 | `SMS_IR_API_KEY`, `SMS_IR_OTP_TEMPLATE_ID` | One-time codes with SMS.ir. In development they are printed to the log without a key |
 | `GOOGLE_OAUTH2_KEY`, `GOOGLE_OAUTH2_SECRET` | Sign-in with Google |
 
-The integrations are optional. Without their keys, the rest of the API works.
+The integrations are optional. In development, stand-ins take their place, so you can try a complete
+order without an account anywhere: `/payment/process/<order_id>/` answers with the address of a test page
+where you accept or decline the payment.
+
+To add a provider, write a subclass of `PaymentGateway` or `ShippingProvider` and list it in
+`PAYMENT_GATEWAYS` or `SHIPPING_PROVIDERS` in the settings.
 
 ## Architecture
 

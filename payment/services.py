@@ -1,21 +1,21 @@
 """Starting and confirming payments."""
 
 import logging
+from urllib.parse import urljoin
 
+from django.conf import settings
 from django.db import transaction
 
 from orders.models import Order, OrderStatusChange
 from orders.services import InsufficientStock, change_status, reserve_stock
 from shipping.tasks import create_postex_shipment_task
 
-from .gateways import ZibalGateway
+from .gateways import get_gateway
 from .models import Payment
 
 logger = logging.getLogger(__name__)
 
-PAYMENT_PAGE = 'https://gateway.zibal.ir/start/{track_id}'
-
-# Result codes of Zibal
+# Result codes of the gateways
 SUCCESS = 100
 ALREADY_VERIFIED = 201
 
@@ -45,7 +45,8 @@ def start_payment(order, callback_url):
             if item.product is None or item.product.stock < item.quantity:
                 raise PaymentError(f'Insufficient stock for product: {item.product_name}')
 
-    response = ZibalGateway().create_payment_request(
+    gateway = get_gateway()
+    response = gateway.create_payment_request(
         amount=to_rial(order.total_payable), order_id=order.order_id, callback_url=callback_url
     )
     track_id = response.get('trackId')
@@ -53,11 +54,13 @@ def start_payment(order, callback_url):
         raise PaymentError('Failed to create payment request.')
 
     with transaction.atomic():
-        Payment.objects.create(order=order, gateway='zibal', track_id=str(track_id), amount=order.total_payable)
-        order.payment_gateway = 'zibal'
+        Payment.objects.create(
+            order=order, gateway=settings.PAYMENT_GATEWAY, track_id=str(track_id), amount=order.total_payable
+        )
+        order.payment_gateway = settings.PAYMENT_GATEWAY
         order.payment_track_id = str(track_id)
         order.save(update_fields=['payment_gateway', 'payment_track_id', 'updated'])
-    return PAYMENT_PAGE.format(track_id=track_id)
+    return urljoin(callback_url, gateway.get_payment_page(track_id))
 
 
 def confirm_payment(track_id):
@@ -76,7 +79,8 @@ def confirm_payment(track_id):
         raise PaymentError(payment.note or 'This payment was refunded.')
 
     # Not inside the transaction: a slow gateway must not keep rows locked.
-    response = ZibalGateway().verify_payment(track_id)
+    # The gateway that started the payment, even if new payments use another one by now.
+    response = get_gateway(payment.gateway).verify_payment(track_id)
     if response.get('error'):
         # Unknown result. Leave everything as it is, so that the customer can try again.
         raise PaymentError('The payment could not be checked. Please try again.', status_code=503)

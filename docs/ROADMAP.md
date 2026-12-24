@@ -20,7 +20,7 @@ first so that we can agree on the approach.
 
 - Refunds that are transferred by the payment provider
 - Canceling the shipment at the provider together with the order
-- More payment and shipping providers
+- More payment and shipping providers (see `PAYMENT_GATEWAYS` and `SHIPPING_PROVIDERS`)
 
 ## Chat
 

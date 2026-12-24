@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 import requests
 from django.conf import settings
+from django.utils.module_loading import import_string
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +39,23 @@ def to_decimal(value):
 
 
 class ShippingProvider(ABC):
+    """
+    A shipping company. To add one, write a subclass and list it in the setting SHIPPING_PROVIDERS.
+
+    Every method returns a dictionary with the answer in `data`, or with `error`.
+    """
+
     @abstractmethod
     def create_shipment(self, order):
-        pass
+        """`data` is a list with one shipment: its `id` and `tracking_code`."""
+
+    @abstractmethod
+    def get_shipping_quote(self, order):
+        """`data` is a list of offers with a `price`. The first one is used."""
+
+    @abstractmethod
+    def get_cities(self):
+        """`data` is a list of cities with the `id` that addresses use as `city_code`."""
 
     @abstractmethod
     def get_shipment_tracking(self, tracking_code):
@@ -49,6 +64,10 @@ class ShippingProvider(ABC):
     @abstractmethod
     def cancel_shipment(self, tracking_code):
         pass
+
+
+def get_provider():
+    return import_string(settings.SHIPPING_PROVIDERS[settings.SHIPPING_PROVIDER])()
 
 
 class PostexShippingProvider(ShippingProvider):
@@ -124,3 +143,23 @@ class PostexShippingProvider(ShippingProvider):
             return {'error': str(e)}
         logger.info('Postex: %s, done', purpose)
         return result
+
+
+class DummyShippingProvider(ShippingProvider):
+    """A stand-in for development. Nothing is shipped. The production settings do not allow it."""
+
+    def create_shipment(self, order):
+        return {'data': [{'id': f'dummy-{order.pk}', 'tracking_code': f'DUMMY{order.pk.hex[:10].upper()}'}]}
+
+    def get_shipping_quote(self, order):
+        units = sum(item.quantity for item in order.items.all())
+        return {'data': [{'price': 10 + 2 * units}]}
+
+    def get_cities(self):
+        return {'data': [{'id': 1, 'name': 'Gaza'}, {'id': 2, 'name': 'Rafah'}]}
+
+    def get_shipment_tracking(self, tracking_code):
+        return {'data': [{'status': 'created'}]}
+
+    def cancel_shipment(self, tracking_code):
+        return {'data': []}
