@@ -9,8 +9,9 @@ class OrderItemInline(admin.TabularInline):
     """
 
     model = OrderItem
-    extra = 3  # Do not show extra empty rows
-    readonly_fields = ('price',)  # Display the calculated price as read-only
+    extra = 0
+    autocomplete_fields = ('product',)
+    readonly_fields = ('product_name', 'unit_price', 'price')
 
 
 @admin.register(Order)
@@ -27,4 +28,11 @@ class OrderAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'order_id')
     ordering = ('-order_date',)
     inlines = [OrderItemInline]
-    readonly_fields = ('total_payable', 'order_id', 'order_date')  # Make these fields read-only
+    readonly_fields = ('subtotal', 'discount_amount', 'total_payable', 'order_id', 'order_date', 'shipping_address')
+
+    def save_related(self, request, form, formsets, change):
+        """Update the total after the items were changed."""
+        super().save_related(request, form, formsets, change)
+        order = form.instance
+        order.calculate_total_payable()
+        order.save()

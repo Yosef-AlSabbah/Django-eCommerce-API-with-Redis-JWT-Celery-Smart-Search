@@ -114,7 +114,7 @@ class CouponViewSet(viewsets.ModelViewSet):
         try:
             cart = Cart(request)
             code = request.data.get('code')
-            if not code:
+            if not code or not isinstance(code, str):
                 return Response({"detail": "Coupon code is required."}, status=status.HTTP_400_BAD_REQUEST)
 
             try:
@@ -122,19 +122,9 @@ class CouponViewSet(viewsets.ModelViewSet):
             except Coupon.DoesNotExist:
                 return Response({"detail": "Invalid or inactive coupon code."}, status=status.HTTP_404_NOT_FOUND)
 
-            if not coupon.is_valid():
-                return Response({"detail": "Coupon is not valid at this time."}, status=status.HTTP_400_BAD_REQUEST)
-
-            if coupon.usage_count >= coupon.max_usage:
-                return Response(
-                    {"detail": "This coupon has reached its usage limit."}, status=status.HTTP_400_BAD_REQUEST
-                )
-
-            if cart.get_total_price() < coupon.min_purchase_amount:
-                return Response(
-                    {"detail": f"A minimum purchase of {coupon.min_purchase_amount} is required to use this coupon."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+            error = coupon.get_error(cart.get_total_price())
+            if error:
+                return Response({"detail": error}, status=status.HTTP_400_BAD_REQUEST)
 
             request.session['coupon_id'] = coupon.id
             return Response(
@@ -143,3 +133,15 @@ class CouponViewSet(viewsets.ModelViewSet):
         except Exception as e:
             logger.error(f"Error applying coupon: {e}", exc_info=True)
             raise
+
+    @extend_schema(
+        operation_id="coupon_remove",
+        description="Remove the coupon from the cart.",
+        tags=["Coupons"],
+        request=None,
+        responses={204: OpenApiResponse(description="The cart has no coupon now.")},
+    )
+    @apply.mapping.delete
+    def remove(self, request):
+        request.session.pop('coupon_id', None)
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -20,40 +20,33 @@ class PaymentGateway(ABC):
 
 
 class ZibalGateway(PaymentGateway):
+    """https://help.zibal.ir/IPG/API/"""
+
     def __init__(self):
-        self.merchant_id = getattr(settings, 'ZIBAL_MERCHANT_ID', None)
+        self.merchant_id = settings.ZIBAL_MERCHANT_ID
         self.api_url = 'https://gateway.zibal.ir/v1'
 
     def create_payment_request(self, amount, order_id, callback_url):
-        headers = {'Content-Type': 'application/json'}
-        data = {
-            'merchant': self.merchant_id,
-            'amount': amount,
-            'orderId': str(order_id),
-            'callbackUrl': callback_url,
-        }
-        logger.info(f"Creating Zibal payment request for order {order_id}: {data}")
-        try:
-            response = requests.post(f'{self.api_url}/request', json=data, headers=headers, timeout=REQUEST_TIMEOUT)
-            response.raise_for_status()
-            logger.info(f"Zibal payment request response for order {order_id}: {response.json()}")
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Error creating Zibal payment request for order {order_id}: {e}")
-            return {'error': str(e)}
+        return self._post(
+            'request', {'amount': amount, 'orderId': str(order_id), 'callbackUrl': callback_url}, f'order {order_id}'
+        )
 
     def verify_payment(self, payload_or_authority):
-        headers = {'Content-Type': 'application/json'}
-        data = {
-            'merchant': self.merchant_id,
-            'trackId': payload_or_authority,
-        }
-        logger.info(f"Verifying Zibal payment for trackId {payload_or_authority}: {data}")
+        return self._post('verify', {'trackId': payload_or_authority}, f'payment {payload_or_authority}')
+
+    def _post(self, action, data, subject):
+        """Send a request and return the answer, or {'error': reason}. Keys and customer data are not logged."""
+        if not self.merchant_id:
+            logger.error('ZIBAL_MERCHANT_ID is not set')
+            return {'error': 'The payment gateway is not configured.'}
         try:
-            response = requests.post(f'{self.api_url}/verify', json=data, headers=headers, timeout=REQUEST_TIMEOUT)
+            response = requests.post(
+                f'{self.api_url}/{action}', json={'merchant': self.merchant_id, **data}, timeout=REQUEST_TIMEOUT
+            )
             response.raise_for_status()
-            logger.info(f"Zibal payment verification response for trackId {payload_or_authority}: {response.json()}")
-            return response.json()
+            result = response.json()
         except requests.exceptions.RequestException as e:
-            logger.error(f"Error verifying Zibal payment for trackId {payload_or_authority}: {e}")
+            logger.error('Zibal %s for %s failed: %s', action, subject, e)
             return {'error': str(e)}
+        logger.info('Zibal %s for %s: result %s', action, subject, result.get('result'))
+        return result

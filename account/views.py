@@ -8,8 +8,9 @@ from django.utils import timezone
 from django.views import View
 from djoser.views import UserViewSet as BaseUserViewSet
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import status
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -21,8 +22,8 @@ from rest_framework_simplejwt.views import TokenVerifyView as BaseTokenVerifyVie
 from sms.models import OTPCode
 from sms.providers import SmsIrProvider
 
-from .models import Profile, UserAccount
-from .serializers import RefreshTokenSerializer, UserProfileSerializer
+from .models import Address, Profile, UserAccount
+from .serializers import AddressSerializer, RefreshTokenSerializer, UserProfileSerializer
 
 logger = getLogger(__name__)
 
@@ -351,6 +352,24 @@ class TokenDestroyView(TokenBlacklistView):
         except Exception as e:
             logger.error(f"Error during logout: {e}", exc_info=True)
             raise
+
+
+@extend_schema(tags=["Addresses"])
+class AddressViewSet(viewsets.ModelViewSet):
+    """
+    The delivery addresses of the current user. An order needs the id of one of them.
+    Orders keep a copy, so editing or deleting an address does not change earlier orders.
+    """
+
+    serializer_class = AddressSerializer
+    permission_classes = [IsAuthenticated]
+    queryset = Address.objects.none()
+
+    def get_queryset(self):
+        return Address.objects.filter(user=self.request.user).order_by('id')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
 
 class ActivateView(View):

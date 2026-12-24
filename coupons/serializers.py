@@ -19,10 +19,14 @@ class CouponSerializer(serializers.ModelSerializer):
         read_only_fields = ['usage_count']
 
     def validate(self, data):
-        if data['valid_from'] >= data['valid_to']:
+        # A partial update contains only some of the fields; the others keep their current value.
+        def value(field, default=None):
+            return data.get(field, getattr(self.instance, field, default))
+
+        if value('valid_from') >= value('valid_to'):
             raise serializers.ValidationError("`valid_from` must be earlier than `valid_to`.")
-        if data['discount'] <= 0:
+        if value('discount') <= 0:
             raise serializers.ValidationError("`discount` must be greater than zero.")
-        if data.get('max_usage', 1) <= 0:
+        if value('max_usage', 1) <= 0:
             raise serializers.ValidationError("`max_usage` must be a positive integer.")
         return data

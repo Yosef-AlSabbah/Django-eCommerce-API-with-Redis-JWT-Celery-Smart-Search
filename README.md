@@ -93,6 +93,7 @@ every endpoint and field. The main ones are:
 | Categories | `/api/v1/categories/` |
 | Cart | `/api/v1/cart/`, `/api/v1/cart/add/<id>/`, `/api/v1/cart/remove/<id>/`, `/api/v1/cart/clear/` |
 | Coupons | `/api/v1/coupon/`, `/api/v1/coupon/apply-coupon/` |
+| Addresses | `/api/v1/addresses/` |
 | Orders | `/api/v1/orders/` |
 | Payments | `/payment/process/<order_id>/`, `/payment/verify/` |
 | Shipping | `/shipping/cities/`, `/shipping/calculate-cost/` |
@@ -145,6 +146,19 @@ curl -c cookies.txt -b cookies.txt http://localhost/api/v1/cart/add/<product_id>
 curl -c cookies.txt -b cookies.txt http://localhost/api/v1/cart/
 ```
 
+Order what is in the cart. An order needs a delivery address:
+
+```bash
+curl http://localhost/api/v1/addresses/ -H "Authorization: Bearer <access token>" \
+  -H "Content-Type: application/json" \
+  -d '{"province": "Gaza", "city": "Gaza", "postal_code": "970", "full_address": "1 Sea Street",
+       "receiver_name": "Sara", "receiver_phone": "+970599000001"}'
+
+curl -c cookies.txt -b cookies.txt http://localhost/api/v1/orders/ \
+  -H "Authorization: Bearer <access token>" \
+  -H "Content-Type: application/json" -d '{"address_id": 1}'
+```
+
 Errors have the same shape everywhere, with details in `errors` when a field is wrong:
 
 ```json
@@ -165,6 +179,7 @@ all of them. The ones that matter first:
 | `DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL` | Connections to PostgreSQL and Redis |
 | `EMAIL_URL`, `DEFAULT_FROM_EMAIL` | How e-mail is sent, and from whom |
 | `USE_HTTPS`, `BEHIND_PROXY` | HTTPS behaviour in production |
+| `TAX_RATE`, `SHIPPING_FLAT_RATE` | Tax as a fraction of the subtotal, and shipping cost without a quote |
 | `ZIBAL_MERCHANT_ID` | Payments with Zibal |
 | `POSTEX_API_KEY` | Shipments with Postex |
 | `SMS_IR_API_KEY`, `SMS_IR_OTP_TEMPLATE_ID` | One-time codes with SMS.ir |

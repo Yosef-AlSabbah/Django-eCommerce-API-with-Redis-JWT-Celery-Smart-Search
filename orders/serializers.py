@@ -1,6 +1,4 @@
-from decimal import Decimal
-
-from django.db import transaction
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
@@ -8,7 +6,7 @@ from account.models import Address
 from cart.cart import Cart
 from coupons.models import Coupon
 from orders.models import Order, OrderItem
-from shop.models import Product
+from orders.services import create_order
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -17,12 +15,16 @@ class OrderItemSerializer(serializers.ModelSerializer):
     Provides detailed information about a product within an order.
     """
 
-    product = serializers.StringRelatedField()
+    product = serializers.SerializerMethodField()
     price = serializers.DecimalField(max_digits=10, decimal_places=2)
 
     class Meta:
         model = OrderItem
-        fields = ('product', 'quantity', 'price')
+        fields = ('product', 'product_id', 'product_name', 'unit_price', 'quantity', 'price')
+
+    @extend_schema_field(str)
+    def get_product(self, item):
+        return str(item.product) if item.product else item.product_name
 
 
 class OrderSerializer(serializers.ModelSerializer):
@@ -33,7 +35,7 @@ class OrderSerializer(serializers.ModelSerializer):
 
     items = OrderItemSerializer(many=True, read_only=True)
     user = serializers.StringRelatedField()
-    address = serializers.StringRelatedField()
+    address = serializers.SerializerMethodField()
     coupon = serializers.StringRelatedField()
     status = serializers.CharField(source='get_status_display')
     payment_status = serializers.CharField(source='get_payment_status_display')
@@ -60,6 +62,50 @@ class OrderSerializer(serializers.ModelSerializer):
             'total_payable',
             'items',
         )
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_address(self, order):
+        if order.shipping_address:
+            return '{full_address}, {city}, {province}'.format(**order.shipping_address)
+        return str(order.address) if order.address else None
+
+
+class OrderUpdateSerializer(serializers.ModelSerializer):
+    """
+    Changes that staff can make to an order.
+    """
+
+    class Meta:
+        model = Order
+        fields = (
+            'status',
+            'payment_status',
+            'shipping_cost',
+            'shipping_provider',
+            'shipping_tracking_code',
+            'shipping_status',
+            'tax_amount',
+        )
+        extra_kwargs = {field: {'required': False} for field in fields}
+
+    def to_internal_value(self, data):
+        # Responses show the label of a status ("Paid"), so accept that as well as the value ("paid").
+        data = data.copy()
+        for field, choices in (('status', Order.Status), ('payment_status', Order.PaymentStatus)):
+            if isinstance(data.get(field), str):
+                labels = {label.lower(): value for value, label in choices.choices}
+                data[field] = labels.get(data[field].lower(), data[field])
+        return super().to_internal_value(data)
+
+    def update(self, order, validated_data):
+        order = super().update(order, validated_data)
+        if {'shipping_cost', 'tax_amount'} & validated_data.keys():
+            order.calculate_total_payable()
+            order.save()
+        return order
+
+    def to_representation(self, order):
+        return OrderSerializer(order, context=self.context).data
 
 
 class OrderCreateSerializer(serializers.Serializer):
@@ -100,66 +146,19 @@ class OrderCreateSerializer(serializers.Serializer):
             data['coupon'] = None
             return data
 
-        if not coupon.is_valid():
-            raise ValidationError({'coupon_code': 'Coupon is not valid at this time.'})
-        if coupon.usage_count >= coupon.max_usage:
-            raise ValidationError({'coupon_code': 'This coupon has reached its usage limit.'})
-        if cart.get_total_price() < coupon.min_purchase_amount:
-            raise ValidationError(
-                {'coupon_code': f"A minimum purchase of {coupon.min_purchase_amount} is required to use this coupon."}
-            )
+        error = coupon.get_error(cart.get_total_price())
+        if error:
+            raise ValidationError({'coupon_code': error})
 
         data['coupon'] = coupon
         return data
 
     def save(self, **kwargs):
-        """
-        Create and save the order and its items from the cart.
-        """
-        cart = Cart(self.context['request'])
-        if len(cart) == 0:
-            raise ValidationError('Your cart is empty.')
-
-        validated_data = self.validated_data
-        address = validated_data['address_id']
-        coupon = validated_data.get('coupon')
-        user = self.context['request'].user
-
-        with transaction.atomic():
-            # Create the order
-            order = Order.objects.create(
-                user=user, address=address, coupon=coupon, discount_amount=cart.get_discount(coupon) if coupon else 0
-            )
-
-            if coupon:
-                coupon.increment_usage_count()
-
-            # Create order items and update product stock
-            items_to_create = []
-            products_to_update = []
-
-            for item in cart:
-                product = item['product']
-                if product.stock < item['quantity']:
-                    raise ValidationError(f"Not enough stock for {product.name}.")
-
-                product.stock -= item['quantity']
-                products_to_update.append(product)
-
-                items_to_create.append(OrderItem(order=order, product=product, quantity=item['quantity']))
-
-            OrderItem.objects.bulk_create(items_to_create)
-            Product.objects.bulk_update(products_to_update, ['stock'])
-
-            # Set shipping and tax (assuming fixed values for now)
-            order.shipping_cost = Decimal('15.00')
-            order.tax_amount = order.get_total_cost_before_discount() * Decimal('0.09')
-
-            # Calculate final order total
-            order.calculate_total_payable()
-            order.save()
-
-            # Clear the cart
-            cart.clear()
-
-            return order
+        """Create the order from the cart."""
+        request = self.context['request']
+        return create_order(
+            user=request.user,
+            cart=Cart(request),
+            address=self.validated_data['address_id'],
+            coupon=self.validated_data['coupon'],
+        )

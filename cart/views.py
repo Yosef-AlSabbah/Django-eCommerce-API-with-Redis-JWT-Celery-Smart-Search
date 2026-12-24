@@ -90,8 +90,10 @@ class CartViewSet(viewsets.ViewSet):
                 for item in cart
             ],
             'total_price': cart.get_total_price(),
+            'coupon': cart.coupon,
+            'discount': cart.get_discount(),
         }
-        serializer = serializer = CartSerializer(cart_data, context={'request': request})
+        serializer = CartSerializer(cart_data, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='add')

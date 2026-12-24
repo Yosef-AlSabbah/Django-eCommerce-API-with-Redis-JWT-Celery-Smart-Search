@@ -82,9 +82,9 @@ class Cart:
 
     @property
     def coupon(self):
-        """The coupon applied to this cart, or None."""
+        """The coupon applied to this cart, or None. It may have expired since it was applied."""
         if self.coupon_id:
-            return Coupon.objects.filter(id=self.coupon_id).first()
+            return Coupon.objects.filter(id=self.coupon_id, active=True).first()
         return None
 
     def get_discount(self, coupon=None):

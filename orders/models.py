@@ -1,14 +1,19 @@
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.forms.models import model_to_dict
 
 from account.models import Address
 from coupons.models import Coupon
 from shop.models import Product
 
 User = get_user_model()
+
+
+def round_money(amount):
+    return Decimal(amount).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
 class Order(models.Model):
@@ -47,6 +52,15 @@ class Order(models.Model):
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
     tax_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
     total_payable = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
+    shipping_address = models.JSONField(
+        default=dict,
+        blank=True,
+        editable=False,
+        help_text="Copy of the address at the time of the order. It stays when the customer edits or deletes it.",
+    )
+    stock_reserved = models.BooleanField(
+        default=False, editable=False, help_text="Whether the items were already taken from the stock."
+    )
 
     class Meta:
         verbose_name = "Order"
@@ -57,6 +71,13 @@ class Order(models.Model):
         ]
         ordering = ["-order_date"]
 
+    def save(self, *args, **kwargs):
+        if self.address and not self.shipping_address:
+            self.shipping_address = model_to_dict(self.address, exclude=['id', 'user'])
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = {*kwargs['update_fields'], 'shipping_address'}
+        super().save(*args, **kwargs)
+
     def get_total_cost_before_discount(self):
         """
         Calculate the total cost of all items in the order before applying any discounts.
@@ -64,7 +85,7 @@ class Order(models.Model):
         Returns:
             Decimal: The total cost of all order items.
         """
-        return sum(item.price for item in self.items.all())
+        return sum((item.price for item in self.items.all()), Decimal(0))
 
     def get_discount(self):
         """
@@ -75,7 +96,7 @@ class Order(models.Model):
         """
         total_cost = self.get_total_cost_before_discount()
         if self.coupon:
-            return total_cost * (self.coupon.discount / Decimal(100))
+            return round_money(total_cost * self.coupon.discount / Decimal(100))
         return Decimal(0)
 
     @property
@@ -95,9 +116,6 @@ class Order(models.Model):
         """
         self.subtotal = self.get_total_cost_before_discount()
         self.discount_amount = self.get_discount()
-        # Assuming tax and shipping are calculated elsewhere and set on the instance
-        # For now, let's represent the calculation logic.
-        # In a real scenario, tax_amount and shipping_cost would be determined by other services or logic.
         total = self.subtotal - self.discount_amount + self.shipping_cost + self.tax_amount
         self.total_payable = total
         return self.total_payable
@@ -108,7 +126,12 @@ class Order(models.Model):
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, related_name='items', on_delete=models.CASCADE)
-    product = models.ForeignKey(Product, related_name='order_items', on_delete=models.CASCADE)
+    # An order keeps its items when a seller deletes the product.
+    product = models.ForeignKey(Product, related_name='order_items', on_delete=models.SET_NULL, null=True)
+    product_name = models.CharField(max_length=100, blank=True, editable=False)
+    unit_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, editable=False, help_text="Price of one unit when it was ordered."
+    )
     quantity = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
@@ -122,7 +145,21 @@ class OrderItem(models.Model):
 
     @property
     def price(self):
-        return self.product.price * self.quantity
+        unit_price = self.unit_price
+        if unit_price is None:
+            unit_price = self.product.price if self.product else Decimal(0)
+        return unit_price * self.quantity
+
+    def save(self, *args, **kwargs):
+        self.remember_product()
+        super().save(*args, **kwargs)
+
+    def remember_product(self):
+        """Copy the name and price, so that later changes to the product do not change the order."""
+        if self.product:
+            self.product_name = self.product_name or self.product.name
+            if self.unit_price is None:
+                self.unit_price = self.product.price
 
     def __str__(self):
-        return f"Order Item: {self.product.name} (Order ID: {self.order.order_id})"
+        return f"Order Item: {self.product_name} (Order ID: {self.order_id})"
