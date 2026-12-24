@@ -5,7 +5,6 @@ first so that we can agree on the approach.
 
 ## Shopping
 
-- Wishlist
 - "Back in stock" notifications and campaign messages by e-mail or SMS
 - Several warehouses per product
 - Tax rules by product type or region

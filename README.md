@@ -26,7 +26,9 @@ command, and needs no paid service to try out.
 
 - Products with categories, tags, pictures and free-form attributes (text, numbers, lists)
 - Every user can sell; owners and staff manage a product
-- Filtering, ordering and search. On PostgreSQL the search tolerates typing mistakes
+- Filtering, ordering and full-text search. On PostgreSQL the search knows word forms, ranks the results
+  and tolerates typing mistakes
+- Recommendations from what people bought together, and a wishlist
 - Reviews and ratings, only from people who bought the product
 - Search suggestions while typing, over a WebSocket
 - RSS feed and sitemap
@@ -92,6 +94,8 @@ every endpoint and field. The main ones are:
 | One-time codes | `/auth/request-otp/`, `/auth/verify-otp/` |
 | Products | `/api/v1/products/`, `/api/v1/products/<slug>/`, `/api/v1/products/user-products/` |
 | Reviews | `/api/v1/products/<slug>/reviews/` |
+| Recommendations | `/api/v1/products/recommendations/` |
+| Wishlist | `/api/v1/wishlist/`, `/api/v1/wishlist/<product_id>/` |
 | Categories | `/api/v1/categories/` |
 | Cart | `/api/v1/cart/`, `/api/v1/cart/add/<id>/`, `/api/v1/cart/remove/<id>/`, `/api/v1/cart/clear/` |
 | Coupons | `/api/v1/coupon/`, `/api/v1/coupon/apply-coupon/` |

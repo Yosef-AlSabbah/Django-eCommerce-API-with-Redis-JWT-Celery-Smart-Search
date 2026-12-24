@@ -12,7 +12,7 @@ class TrendingProductsFeed(Feed):
     description = 'Trending Products for this week'
 
     def items(self):
-        return Product.in_stock.all()[:5]
+        return Product.in_stock.by_popularity(days=7)[:5]
 
     def item_title(self, item):
         return item.name

@@ -1,3 +1,4 @@
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import (
@@ -7,20 +8,28 @@ from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
 )
-from rest_framework import permissions, viewsets
+from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.filters import OrderingFilter
-from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
+from cart.cart import Cart
 from ecommerce_api.core.mixins import PaginationMixin
 from ecommerce_api.core.permissions import IsOwnerOrStaff
 from orders.models import Order
 from shop.filters import InStockFilterBackend, ProductFilter, ProductSearchFilterBackend
 
-from .models import Category, Product, Review
-from .serializers import CategorySerializer, ProductDetailSerializer, ProductSerializer, ReviewSerializer
+from .models import Category, Product, Review, WishlistItem
+from .recommender import Recommender
+from .serializers import (
+    CategorySerializer,
+    ProductDetailSerializer,
+    ProductSerializer,
+    ReviewSerializer,
+    WishlistItemSerializer,
+)
 
 
 @extend_schema_view(
@@ -248,6 +257,18 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
+    @extend_schema(
+        operation_id='product_recommendations',
+        description='Up to 10 products for this visitor, based on earlier orders, the wishlist and the cart.',
+        tags=['Products'],
+        filters=False,
+        responses=ProductSerializer(many=True),
+    )
+    @action(detail=False, methods=['get'], pagination_class=None, permission_classes=[permissions.AllowAny])
+    def recommendations(self, request):
+        products = Recommender().suggest_for_user(request.user, cart_product_ids=Cart(request).cart)
+        return Response(self.get_serializer(products, many=True).data)
+
     @action(detail=False, methods=[r'get'], url_path=r'user-products', url_name=r'user-products')
     def list_user_products(self, request):
         """Products of one seller, including those that are sold out."""
@@ -345,3 +366,34 @@ class CategoryViewSet(PaginationMixin, viewsets.ModelViewSet):
         else:
             self.permission_classes = [permissions.IsAdminUser]
         return super().get_permissions()
+
+
+@extend_schema_view(
+    list=extend_schema(description='The saved products of the current user, the newest first.', tags=['Wishlist']),
+    create=extend_schema(description='Save a product. Saving it again changes nothing.', tags=['Wishlist']),
+    destroy=extend_schema(description='Remove a product from the wishlist.', tags=['Wishlist']),
+)
+class WishlistViewSet(
+    PaginationMixin, mixins.ListModelMixin, mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet
+):
+    queryset = WishlistItem.objects.none()
+    serializer_class = WishlistItemSerializer
+    permission_classes = [IsAuthenticated]
+    lookup_field = 'product'
+    lookup_url_kwarg = 'product_id'
+    lookup_value_converter = 'uuid'
+
+    def get_queryset(self):
+        return WishlistItem.objects.filter(user=self.request.user).prefetch_related(
+            Prefetch('product', Product.objects.with_details())
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        product = serializer.validated_data['product']
+        _, created = WishlistItem.objects.get_or_create(user=request.user, product=product)
+        item = self.get_queryset().get(product=product)
+        return Response(
+            self.get_serializer(item).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        )

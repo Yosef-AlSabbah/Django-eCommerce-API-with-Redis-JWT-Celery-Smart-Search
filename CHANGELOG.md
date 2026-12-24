@@ -62,6 +62,9 @@ All notable changes to this project are documented in this file. The format is b
   `SHIPPING_PROVIDERS` list the ones that exist. Projects can add their own.
 - Stand-ins for both in development, so that a complete order can be tried without any account. The
   production settings refuse them.
+- `/api/v1/wishlist/`.
+- `GET /api/v1/products/recommendations/`, based on earlier orders, the wishlist and the cart, and filled up
+  with popular products.
 
 ### Fixed
 
@@ -149,6 +152,10 @@ All notable changes to this project are documented in this file. The format is b
 - Orders with received payments cannot be deleted, and orders can no longer be deleted in the admin site.
   Cancel them instead.
 - `payment_status` can also be "Refunded".
+- Search on PostgreSQL uses full-text search with indexes. It knows word forms, ranks matches in the name
+  first, and shows names that are only similar when nothing else matches. Before, every product with a
+  slightly similar name was in the results.
+- `/feed/` lists the products that sold most in the last week.
 
 ### Removed
 
