@@ -1,9 +1,10 @@
 # Tools for development and tests. After a change run:
-#   uv pip compile requirements-dev.in -o requirements-dev.txt
+#   uv pip compile requirements-dev.in -o requirements-dev.txt --python-version 3.12 --universal
 -r requirements.txt
 coverage[toml]
-django-debug-toolbar~=5.1
-django-extensions~=4.1
+django-debug-toolbar
+django-extensions
+pip-audit
 pre-commit
 pytest
 pytest-cov

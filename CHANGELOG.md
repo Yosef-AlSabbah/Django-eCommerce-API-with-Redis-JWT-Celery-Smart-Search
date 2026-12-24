@@ -26,6 +26,8 @@ All notable changes to this project are documented in this file. The format is b
 - One-time codes and phone numbers are no longer written to the log.
 - Only superusers can give rights to users or change other superusers in the admin site.
 - WebSocket connections from unknown sites are refused.
+- Updated dependencies, several of which had known vulnerabilities.
+- CI scans the code with CodeQL, reviews new dependencies, and checks all of them with pip-audit.
 
 ### Added
 
@@ -159,6 +161,10 @@ All notable changes to this project are documented in this file. The format is b
   first, and shows names that are only similar when nothing else matches. Before, every product with a
   slightly similar name was in the results.
 - `/feed/` lists the products that sold most in the last week.
+- Django 6.0, Django REST framework 3.18 and new versions of all other dependencies. The Docker image uses
+  Python 3.14, and CI also tests Python 3.15. Django 6.0 needs Python 3.12 or newer.
+- Docker Compose uses Redis 8.12 and nginx 1.30. PostgreSQL stays at 17, because a newer major version
+  cannot open an existing database without a migration.
 
 ### Removed
 

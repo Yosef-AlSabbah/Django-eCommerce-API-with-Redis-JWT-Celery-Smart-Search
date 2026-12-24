@@ -36,6 +36,10 @@ billiard==4.3.2
     # via
     #   -r requirements.txt
     #   celery
+boolean-py==5.0
+    # via license-expression
+cachecontrol==0.15.0
+    # via pip-audit
 cbor2==5.9.0 ; platform_python_implementation == 'PyPy'
     # via
     #   -r requirements.txt
@@ -112,16 +116,19 @@ cryptography==51.0.1
     #   pyopenssl
     #   service-identity
     #   social-auth-core
+cyclonedx-python-lib==11.14.0
+    # via pip-audit
 daphne==4.2.3
     # via -r requirements.txt
 defusedxml==0.7.1
     # via
     #   -r requirements.txt
+    #   py-serializable
     #   python3-openid
     #   social-auth-core
 distlib==0.4.5
     # via virtualenv
-django==5.2.20
+django==6.0.11
     # via
     #   -r requirements.txt
     #   channels
@@ -144,25 +151,25 @@ django-celery-beat==2.9.0
     # via -r requirements.txt
 django-cors-headers==4.9.0
     # via -r requirements.txt
-django-debug-toolbar==5.2.0
+django-debug-toolbar==9.0.0
     # via -r requirements-dev.in
 django-environ==0.14.0
     # via -r requirements.txt
 django-extensions==4.1
     # via -r requirements-dev.in
-django-filter==25.2
+django-filter==26.2
     # via -r requirements.txt
-django-redis==5.4.0
+django-redis==7.0.0
     # via -r requirements.txt
 django-simple-history==3.13.0
     # via -r requirements.txt
-django-taggit==6.1.0
+django-taggit==7.0.0
     # via -r requirements.txt
 django-timezone-field==7.2.2
     # via
     #   -r requirements.txt
     #   django-celery-beat
-djangorestframework==3.16.1
+djangorestframework==3.18.3
     # via
     #   -r requirements.txt
     #   djangorestframework-simplejwt
@@ -175,7 +182,7 @@ djangorestframework-simplejwt==5.5.1
     #   djoser
 djoser==2.3.5
     # via -r requirements.txt
-drf-nested-routers==0.95.3
+drf-nested-routers==0.96.0
     # via -r requirements.txt
 drf-spectacular==0.30.0
     # via -r requirements.txt
@@ -183,6 +190,7 @@ execnet==2.1.2
     # via pytest-xdist
 filelock==4.7.0
     # via
+    #   cachecontrol
     #   python-discovery
     #   virtualenv
 flower==2.2.0
@@ -233,12 +241,19 @@ kombu==5.7.0
     # via
     #   -r requirements.txt
     #   celery
+license-expression==30.4.4
+    # via cyclonedx-python-lib
 markdown==3.11.4
     # via -r requirements.txt
+markdown-it-py==4.4.0
+    # via rich
+mdurl==0.1.2
+    # via markdown-it-py
 msgpack==1.2.4
     # via
     #   -r requirements.txt
     #   autobahn
+    #   cachecontrol
     #   channels-redis
 nodeenv==1.12.0
     # via pre-commit
@@ -247,16 +262,30 @@ oauthlib==4.0.1
     #   -r requirements.txt
     #   requests-oauthlib
     #   social-auth-core
+packageurl-python==0.17.6
+    # via cyclonedx-python-lib
 packaging==26.3
     # via
     #   -r requirements.txt
     #   incremental
+    #   pip-audit
+    #   pip-requirements-parser
     #   pytest
     #   virtualenv
 pillow==13.0.0
     # via -r requirements.txt
+pip==26.3.1
+    # via pip-api
+pip-api==0.0.35
+    # via pip-audit
+pip-audit==2.10.1
+    # via -r requirements-dev.in
+pip-requirements-parser==32.0.1
+    # via pip-audit
 platformdirs==4.16.0
-    # via virtualenv
+    # via
+    #   pip-audit
+    #   virtualenv
 pluggy==1.7.0
     # via
     #   pytest
@@ -276,12 +305,16 @@ psycopg==3.3.11
     # via -r requirements.txt
 psycopg-binary==3.3.11 ; implementation_name != 'pypy'
     # via -r requirements.txt
+py-serializable==2.2.0
+    # via cyclonedx-python-lib
 pycparser==3.12 ; implementation_name != 'PyPy'
     # via
     #   -r requirements.txt
     #   cffi
 pygments==2.21.1
-    # via pytest
+    # via
+    #   pytest
+    #   rich
 pyjwt==2.15.1
     # via
     #   -r requirements.txt
@@ -291,6 +324,8 @@ pyopenssl==26.5.1
     # via
     #   -r requirements.txt
     #   twisted
+pyparsing==3.3.4
+    # via pip-requirements-parser
 pytest==9.2.0
     # via
     #   -r requirements-dev.in
@@ -315,7 +350,7 @@ python-discovery==1.9.16
     # via virtualenv
 python-dotenv==1.2.4
     # via -r requirements.txt
-python-slugify==8.0.4
+python-slugify==9.2.1
     # via -r requirements.txt
 python3-openid==3.2.0
     # via
@@ -343,12 +378,16 @@ referencing==0.37.0
 requests==2.34.2
     # via
     #   -r requirements.txt
+    #   cachecontrol
+    #   pip-audit
     #   requests-oauthlib
     #   social-auth-core
 requests-oauthlib==2.0.0
     # via
     #   -r requirements.txt
     #   social-auth-core
+rich==15.0.0
+    # via pip-audit
 rpds-py==2026.12.2
     # via
     #   -r requirements.txt
@@ -364,14 +403,16 @@ six==1.17.0
     # via
     #   -r requirements.txt
     #   python-dateutil
-social-auth-app-django==5.9.0
+social-auth-app-django==7.2.0
     # via
     #   -r requirements.txt
     #   djoser
-social-auth-core==4.9.1
+social-auth-core==6.2.0
     # via
     #   -r requirements.txt
     #   social-auth-app-django
+sortedcontainers==2.4.0
+    # via cyclonedx-python-lib
 sqlparse==0.6.1
     # via
     #   -r requirements.txt
@@ -381,6 +422,10 @@ text-unidecode==1.3
     # via
     #   -r requirements.txt
     #   python-slugify
+tomli==2.5.0
+    # via pip-audit
+tomli-w==1.2.0
+    # via pip-audit
 tornado==6.6.2
     # via
     #   -r requirements.txt
@@ -398,6 +443,8 @@ typing-extensions==4.16.0
     #   -r requirements.txt
     #   anyio
     #   click-repl
+    #   cyclonedx-python-lib
+    #   django-redis
     #   psycopg
     #   pyopenssl
     #   referencing

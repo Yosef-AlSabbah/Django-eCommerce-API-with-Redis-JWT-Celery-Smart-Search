@@ -57,6 +57,13 @@ python manage.py makemigrations --check --dry-run --settings=ecommerce_api.setti
 pytest
 ```
 
+If you changed the requirements, also look for known vulnerabilities. Please report findings as described
+in [SECURITY.md](SECURITY.md) and not in a public issue:
+
+```bash
+pip-audit -r requirements.txt --disable-pip --no-deps
+```
+
 `pre-commit` runs the first two on every commit. CI runs all of them, and it needs no secrets, so it
 works the same way in your fork.
 

@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/actions/workflows/django.yml/badge.svg?branch=master)](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/actions/workflows/django.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
-![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)
-![Django 5.2 LTS](https://img.shields.io/badge/django-5.2%20LTS-0C4B33.svg)
+![Python 3.12 to 3.15](https://img.shields.io/badge/python-3.12%20to%203.15-blue.svg)
+![Django 6.0](https://img.shields.io/badge/django-6.0-0C4B33.svg)
 
 The backend of an online marketplace, as a REST API. People register, sell products, fill a cart,
 order, pay and talk to sellers. You bring the storefront: web, mobile or both.
