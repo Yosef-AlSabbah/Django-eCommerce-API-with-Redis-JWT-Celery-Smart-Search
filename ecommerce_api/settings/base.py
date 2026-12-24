@@ -34,6 +34,7 @@ CORS_ALLOW_HEADERS = [
     'authorization',
     'content-type',
     'dnt',
+    'idempotency-key',
     'origin',
     'user-agent',
     'x-csrftoken',
@@ -309,6 +310,10 @@ CART_SESSION_ID = 'cart'
 
 # Shipping cost of a new order, until a quote replaces it, and tax as a fraction of the subtotal
 SHIPPING_FLAT_RATE = env('SHIPPING_FLAT_RATE', cast=Decimal, default=Decimal('15.00'))
+# Unpaid orders are canceled after this time, which puts their items back into the stock. 0 keeps them.
+UNPAID_ORDER_HOURS = env.int('UNPAID_ORDER_HOURS', default=0)
+# Sellers get an e-mail when a product has only this many units left. -1 turns it off.
+LOW_STOCK_THRESHOLD = env.int('LOW_STOCK_THRESHOLD', default=5)
 TAX_RATE = env('TAX_RATE', cast=Decimal, default=Decimal('0.09'))
 
 #      ╭──────────────────────────────────────────────────────────╮
@@ -388,6 +393,13 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'UTC'
+# Copied to the database when Celery beat starts, and shown in the admin site under "Periodic tasks"
+CELERY_BEAT_SCHEDULE = {
+    'cancel-unpaid-orders': {
+        'task': 'orders.tasks.cancel_unpaid_orders_task',
+        'schedule': timedelta(minutes=10),
+    },
+}
 
 SESSION_ENGINE = "django.contrib.sessions.backends.cache"
 SESSION_CACHE_ALIAS = "default"

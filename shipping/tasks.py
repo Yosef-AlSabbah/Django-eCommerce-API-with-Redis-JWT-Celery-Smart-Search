@@ -1,8 +1,10 @@
 import logging
 
 from celery import shared_task
+from django.db import transaction
 
 from orders.models import Order
+from orders.services import change_status
 
 from .providers import PostexShippingProvider
 
@@ -23,9 +25,13 @@ def create_postex_shipment_task(order_id):
     if response.get('error') or not response.get('data'):
         return
     shipment = response['data'][0]
-    Order.objects.filter(pk=order.pk, status=Order.Status.PAID).update(
-        shipping_provider='postex',
-        shipping_tracking_code=shipment.get('tracking_code') or '',
-        postex_shipment_id=str(shipment.get('id') or ''),
-        status=Order.Status.PROCESSING,
-    )
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        order.shipping_provider = 'postex'
+        order.shipping_tracking_code = shipment.get('tracking_code') or ''
+        order.postex_shipment_id = str(shipment.get('id') or '')
+        if order.status == Order.Status.PAID:
+            change_status(order, Order.Status.PROCESSING, note='Shipment created')
+            return
+        order.save()
+    logger.error('Order %s changed while its shipment was created. Cancel the shipment if needed.', order.pk)

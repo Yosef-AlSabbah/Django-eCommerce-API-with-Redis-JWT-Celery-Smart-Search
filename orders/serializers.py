@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -5,8 +8,8 @@ from rest_framework.exceptions import ValidationError
 from account.models import Address
 from cart.cart import Cart
 from coupons.models import Coupon
-from orders.models import Order, OrderItem
-from orders.services import create_order
+from orders.models import Order, OrderItem, OrderStatusChange
+from orders.services import cancel_order, change_status, create_order
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -27,6 +30,26 @@ class OrderItemSerializer(serializers.ModelSerializer):
         return str(item.product) if item.product else item.product_name
 
 
+class OrderStatusChangeSerializer(serializers.ModelSerializer):
+    status = serializers.CharField(source='get_status_display')
+
+    class Meta:
+        model = OrderStatusChange
+        fields = ('status', 'note', 'created')
+
+
+class CancelOrderSerializer(serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=200, default='')
+
+
+class RefundSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=Decimal('0.01'), required=False, help_text='Default: everything.'
+    )
+    payment_id = serializers.IntegerField(required=False, help_text='Needed if the order has several payments.')
+    note = serializers.CharField(required=False, allow_blank=True, max_length=200, default='')
+
+
 class OrderSerializer(serializers.ModelSerializer):
     """
     Serializer for the Order model (read-only).
@@ -34,6 +57,7 @@ class OrderSerializer(serializers.ModelSerializer):
     """
 
     items = OrderItemSerializer(many=True, read_only=True)
+    history = OrderStatusChangeSerializer(many=True, read_only=True)
     user = serializers.StringRelatedField()
     address = serializers.SerializerMethodField()
     coupon = serializers.StringRelatedField()
@@ -61,6 +85,7 @@ class OrderSerializer(serializers.ModelSerializer):
             'tax_amount',
             'total_payable',
             'items',
+            'history',
         )
 
     @extend_schema_field(serializers.CharField(allow_null=True))
@@ -97,11 +122,21 @@ class OrderUpdateSerializer(serializers.ModelSerializer):
                 data[field] = labels.get(data[field].lower(), data[field])
         return super().to_internal_value(data)
 
+    @transaction.atomic
     def update(self, order, validated_data):
-        order = super().update(order, validated_data)
+        user = self.context['request'].user
+        status = validated_data.pop('status', None)
+        # Lock the row and work with its newest values.
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        for field, value in validated_data.items():
+            setattr(order, field, value)
         if {'shipping_cost', 'tax_amount'} & validated_data.keys():
             order.calculate_total_payable()
-            order.save()
+        order.save()
+        if status == Order.Status.CANCELED:
+            order = cancel_order(order.pk, user=user)
+        elif status:
+            change_status(order, status, user=user)
         return order
 
     def to_representation(self, order):
@@ -161,4 +196,5 @@ class OrderCreateSerializer(serializers.Serializer):
             cart=Cart(request),
             address=self.validated_data['address_id'],
             coupon=self.validated_data['coupon'],
+            idempotency_key=kwargs.get('idempotency_key'),
         )
