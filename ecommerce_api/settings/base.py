@@ -1,7 +1,8 @@
-import environ
 from datetime import timedelta
+from email.utils import getaddresses  # noqa: F401 (used by prod.py)
 from pathlib import Path
 
+import environ
 from django.urls import reverse_lazy
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -18,16 +19,12 @@ environ.Env.read_env(BASE_DIR / '.env')
 SECRET_KEY = env('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool('DEBUG', default=False)
 
-ALLOWED_HOSTS = ['*']  # Allow all hosts in development - restrict in production
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1', '[::1]'])
 
-# CSRF_TRUSTED_ORIGINS = [
-#     'http://localhost:3000'
-# ]
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-]
+# Origins of the browser clients, such as https://shop.example.com
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = [
@@ -67,7 +64,6 @@ DJANGO_APPS = [
 THIRD_PARTY_APPS = [
     'taggit',  # Tagging library for Django
     'drf_spectacular',  # OpenAPI schema generation for Django REST Framework
-    'debug_toolbar',  # Debugging tool for development
     'django_filters',  # Filtering support for Django REST Framework
     'rest_framework',  # Django REST Framework for building APIs
     'rest_framework.authtoken',  # Token-based authentication for REST Framework
@@ -75,9 +71,9 @@ THIRD_PARTY_APPS = [
     'social_django',  # Social authentication (e.g., Google, Facebook)
     'djoser',  # User authentication and management
     'simple_history',  # Track changes to model instances
-    'django_extensions',  # Additional management commands and utilities
     'rest_framework_simplejwt.token_blacklist',  # JWT token blacklist for security
-    'corsheaders'  # Cross-Origin Resource Sharing (CORS) headers
+    'django_celery_beat',  # Periodic tasks stored in the database
+    'corsheaders',  # Cross-Origin Resource Sharing (CORS) headers
 ]
 
 # Custom applications developed for this project
@@ -87,7 +83,6 @@ CUSTOM_APPS = [
     'cart.apps.CartConfig',  # Cart application for managing shopping carts
     'orders.apps.OrdersConfig',  # Orders application for managing customer orders
     'coupons.apps.CouponsConfig',  # Coupons application for discounts
-
     'chat.apps.ChatConfig',  # Chat application for real-time communication
     'payment.apps.PaymentConfig',  # Payment application for processing transactions
     'account.apps.AccountConfig',  # Account application for user management
@@ -99,8 +94,8 @@ CUSTOM_APPS = [
 INSTALLED_APPS = ['daphne'] + DJANGO_APPS + THIRD_PARTY_APPS + CUSTOM_APPS
 
 MIDDLEWARE = [
+    'ecommerce_api.core.middleware.LivenessMiddleware',
     'django.middleware.security.SecurityMiddleware',
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
     'django.contrib.sessions.middleware.SessionMiddleware',
     "corsheaders.middleware.CorsMiddleware",
     'cart.middleware.CartSessionMiddleware',  # Add custom cart session middleware
@@ -116,8 +111,7 @@ ROOT_URLCONF = 'ecommerce_api.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates']
-        ,
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -176,11 +170,6 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Additional locations of static files
-# STATICFILES_DIRS = [
-#     BASE_DIR / 'static',
-# ]
-
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -224,20 +213,16 @@ REST_FRAMEWORK = {
 #      ╭──────────────────────────────────────────────────────────╮
 #      │       Configuration for JWT Authentication Tokens        │
 #      ╰──────────────────────────────────────────────────────────╯
-# ━━ THIS SECTION SETS THE DURATION FOR BOTH ACCESS AND REFRESH TOKENS IN THE APPLICATION, USING THE SIMPLE_JWT SETTINGS. ━━
 SIMPLE_JWT = {
     # Sets the lifespan of the access token.
-    # After 15 minutes, the access token will expire, requiring the user to use the refresh token to obtain a new access token.
+    # After it expires, the client uses the refresh token to get a new one.
     'ACCESS_TOKEN_LIFETIME': timedelta(days=15),
-
     # Sets the lifespan of the refresh token.
     # After 7 days, the refresh token will expire, requiring the user to re-authenticate to get a new refresh token.
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-
     # Defines the class used for authentication tokens, specifying AccessToken here
     # as the type of token used by Simple JWT.
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
-
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
 }
@@ -248,65 +233,34 @@ SIMPLE_JWT = {
 # ─────────────── Configure Openapi Schema For A Scalable Ecommerce Api ────────────────
 SPECTACULAR_SETTINGS = {
     "TITLE": "Hypex eCommerce API Documentation",
-    "DESCRIPTION": "A scalable RESTful eCommerce API using Django, JWT auth, Redis caching, Celery for task scheduling, advanced search, tagging, and personalized results.",
+    "DESCRIPTION": "RESTful eCommerce API built with Django, JWT, Redis, Celery and WebSockets.",
     "VERSION": "1.2.6",
     "SERVE_INCLUDE_SCHEMA": True,  # Enables schema serving at runtime
     "SCHEMA_PATH_PREFIX": "/api/v1",  # Filter paths for the documented schema
-
     # Enforce strict validation and clean documentation
     "SORT_OPERATIONS": True,  # Sort operations alphabetically by path and method
     "SORT_SCHEMA_BY_TAGS": True,  # Sort schema tags alphabetically
     "ENUM_NAME_OVERRIDES": {},  # Customize enum names if needed
     "COMPONENT_SPLIT_REQUEST": False,  # Avoid splitting components for requests and responses unnecessarily
-
     # Ensure compatibility with DELETE methods accepting body payloads
     "ENABLE_DELETE_METHODS_WITH_BODY": True,
     # "ENABLE_DELETE_METHODS_WITH_BODY": False,
-
     # Tags and grouping
     "TAGS": [
-        {
-            "name": "User Management",
-            "description": "Endpoints for managing user profiles, accounts, and related data."
-        },
-        {
-            "name": "User Authentication",
-            "description": "Endpoints for user login, logout, and authentication."
-        },
-        {
-            "name": "Payments",
-            "description": "Endpoints for processing and managing payments."
-        },
-        {
-            "name": "Orders",
-            "description": "Endpoints for managing customer orders and order details."
-        },
-        {
-            "name": "Coupons",
-            "description": "Endpoints for creating and managing discount coupons."
-        },
-        {
-            "name": "Categories",
-            "description": "Endpoints for managing product categories."
-        },
-        {
-            "name": "Chat",
-            "description": "Endpoints for real-time communication and chat functionality."
-        },
-        {
-            "name": "Cart",
-            "description": "Endpoints for managing the shopping cart."
-        },
-        {
-            "name": "Reviews",
-            "description": "Endpoints for managing product reviews."
-        }
+        {"name": "User Management", "description": "Endpoints for managing user profiles, accounts, and related data."},
+        {"name": "User Authentication", "description": "Endpoints for user login, logout, and authentication."},
+        {"name": "Payments", "description": "Endpoints for processing and managing payments."},
+        {"name": "Orders", "description": "Endpoints for managing customer orders and order details."},
+        {"name": "Coupons", "description": "Endpoints for creating and managing discount coupons."},
+        {"name": "Categories", "description": "Endpoints for managing product categories."},
+        {"name": "Chat", "description": "Endpoints for real-time communication and chat functionality."},
+        {"name": "Cart", "description": "Endpoints for managing the shopping cart."},
+        {"name": "Reviews", "description": "Endpoints for managing product reviews."},
     ],
     # Authentication configuration
     "SECURITY": [
         {"bearerAuth": []},  # Assuming you're using Bearer/Token-based authentication
     ],
-
     # Deprecation warnings
     "APPEND_PATH_TO_TAGS": False,  # Do not append path to tags; keeps tags clean
     "SCHEMA_EXTENSIONS": [],  # Add custom schema extensions if needed
@@ -317,9 +271,7 @@ SPECTACULAR_SETTINGS = {
 #      ╰──────────────────────────────────────────────────────────╯
 # ──────────────── Set Up Redis As The Default Cache Backend For Django ────────────────
 REDIS_URL = env('REDIS_URL')
-CACHES = {
-    "default": env.cache('REDIS_URL')
-}
+CACHES = {"default": env.cache('REDIS_URL')}
 
 #      ╭──────────────────────────────────────────────────────────╮
 #      │           Configure Redis for Django Channels            │
@@ -346,15 +298,24 @@ CART_SESSION_ID = 'cart'
 #      │                   Email Configuration                    │
 #      ╰──────────────────────────────────────────────────────────╯
 # ━━ THIS SECTION CONFIGURES THE EMAIL BACKEND FOR SENDING EMAILS IN THE APPLICATION. ━━
-EMAIL_CONFIG = env.email_url('EMAIL_URL')
+EMAIL_CONFIG = env.email_url('EMAIL_URL', default='consolemail://')
 vars().update(EMAIL_CONFIG)
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Hypex <no-reply@example.com>')
 
 SITE_ID = 1
 
 ASGI_APPLICATION = 'ecommerce_api.asgi.application'
 
+# SMS.ir (one-time passwords)
+SMS_IR_API_KEY = env('SMS_IR_API_KEY', default='')
+SMS_IR_LINE_NUMBER = env('SMS_IR_LINE_NUMBER', default='')
 SMS_IR_OTP_TEMPLATE_ID = env('SMS_IR_OTP_TEMPLATE_ID', default=123456)
 
+# Zibal (payments)
+ZIBAL_MERCHANT_ID = env('ZIBAL_MERCHANT_ID', default='')
+
+# Postex (shipping)
+POSTEX_API_KEY = env('POSTEX_API_KEY', default='')
 POSTEX_SENDER_NAME = env('POSTEX_SENDER_NAME', default='Your Company Name')
 POSTEX_SENDER_PHONE = env('POSTEX_SENDER_PHONE', default='Your Company Phone')
 POSTEX_SENDER_ADDRESS = env('POSTEX_SENDER_ADDRESS', default='Your Company Address')
@@ -366,8 +327,8 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
     'social_core.backends.google.GoogleOAuth2',
 ]
-SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = env('GOOGLE_OAUTH2_KEY')
-SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = env('GOOGLE_OAUTH2_SECRET')
+SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = env('GOOGLE_OAUTH2_KEY', default='')
+SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = env('GOOGLE_OAUTH2_SECRET', default='')
 
 DJOSER = {
     'HIDE_USERS': True,
@@ -376,43 +337,25 @@ DJOSER = {
     },
     # Specifies the custom serializers
     'SERIALIZERS': {
-        'user_create': 'users.api.serializers.UserProfileSerializer',  # Register user with profile
         'user_delete': 'djoser.serializers.UserDeleteSerializer',
     },
     'LOGIN_FIELD': 'email',  # Use email for login instead of username
     'SEND_ACTIVATION_EMAIL': True,  # Send activation email upon registration
     'SEND_CONFIRMATION_EMAIL': True,  # Send confirmation email for actions like password changes
     'ACTIVATION_URL': 'auth/activate/{uid}/{token}',  # URL endpoint for account activation
-
     # URL endpoints for password reset and username reset confirmations
     'PASSWORD_RESET_CONFIRM_URL': 'password/reset/confirm/{uid}/{token}',
     'USERNAME_RESET_CONFIRM_URL': 'username/reset/confirm/{uid}/{token}',
-
     'PASSWORD_RESET_SHOW_EMAIL': True,  # Show email in the password reset form
     'USERNAME_CHANGED_EMAIL_CONFIRMATION': True,  # Send confirmation email if username is changed
     'PASSWORD_CHANGED_EMAIL_CONFIRMATION': True,  # Send confirmation email if password is changed
-
     # Require password retype during user creation for verification
     'USER_CREATE_PASSWORD_RETYPE': True,
 }
 
 LOGIN_URL = reverse_lazy('auth:jwt-create')
-USERNAME_FIELD = 'email'
-
-SWAGGER_SETTINGS = {
-    'SECURITY_DEFINITIONS': {
-        'Bearer': {
-            'type': 'apiKey',
-            'name': 'Authorization',
-            'in': 'header',
-            'description': "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}",
-        }
-    },
-    'USE_SESSION_AUTH': False,
-}
-
-DOMAIN = env('DOMAIN')
-SITE_NAME = env('SITE_NAME')
+DOMAIN = env('DOMAIN', default='localhost:8000')
+SITE_NAME = env('SITE_NAME', default='Hypex')
 
 TAGGIT_CASE_INSENSITIVE = True
 
@@ -438,7 +381,25 @@ SESSION_SAVE_EVERY_REQUEST = True  # Ensure sessions are saved on every request
 CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = False
 CSRF_COOKIE_HTTPONLY = False  # Explicitly set for compatibility
-CSRF_TRUSTED_ORIGINS = [
-    'http://localhost:3000',
-    'http://localhost:8000',  # Added for admin access
-]
+CSRF_TRUSTED_ORIGINS = env.list(
+    'CSRF_TRUSTED_ORIGINS',
+    default=[
+        'http://localhost:3000',
+        'http://localhost:8000',
+    ],
+)
+
+#      ╭──────────────────────────────────────────────────────────╮
+#      │                         Logging                          │
+#      ╰──────────────────────────────────────────────────────────╯
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'default': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'default'},
+    },
+    'root': {'handlers': ['console'], 'level': env('LOG_LEVEL', default='INFO')},
+}

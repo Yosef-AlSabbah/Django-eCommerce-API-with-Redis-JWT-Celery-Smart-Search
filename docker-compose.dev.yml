@@ -1,0 +1,38 @@
+# Development additions: the code of this folder, automatic reload, the development tools, and the
+# database and Redis reachable from this machine only.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+x-dev: &dev
+  build:
+    context: .
+    args:
+      REQUIREMENTS: requirements-dev.txt
+  image: django-ecommerce-api:dev
+
+services:
+  web:
+    <<: *dev
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/code
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  celery_worker:
+    <<: *dev
+    volumes:
+      - .:/code
+
+  celery_beat:
+    <<: *dev
+    volumes:
+      - .:/code
+
+  database:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  cache:
+    ports:
+      - "127.0.0.1:6379:6379"

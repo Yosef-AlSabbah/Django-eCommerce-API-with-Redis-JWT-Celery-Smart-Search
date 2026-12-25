@@ -1,4 +1,3 @@
-from django.contrib.postgres.search import TrigramSimilarity
 from django_filters import FilterSet
 from rest_framework.filters import BaseFilterBackend
 

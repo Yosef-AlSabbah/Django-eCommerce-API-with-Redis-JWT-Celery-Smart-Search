@@ -1,12 +1,12 @@
-from django.test import TestCase
 from django.contrib.auth import get_user_model
-from account.models import Profile, Address
+from django.test import TestCase
+
+from account.models import Address, Profile
 
 User = get_user_model()
 
 
 class UserModelTest(TestCase):
-
     def setUp(self):
         self.user = User.objects.create_user(
             email='testuser@example.com',
@@ -14,7 +14,7 @@ class UserModelTest(TestCase):
             password='password123',
             phone_number='+989123456789',
             first_name='Test',
-            last_name='User'
+            last_name='User',
         )
 
     def test_create_user(self):
@@ -29,7 +29,7 @@ class UserModelTest(TestCase):
             password='password123',
             phone_number='+989123456788',
             first_name='Super',
-            last_name='User'
+            last_name='User',
         )
         self.assertEqual(User.objects.count(), 2)
         self.assertTrue(superuser.is_superuser)
@@ -44,13 +44,8 @@ class UserModelTest(TestCase):
 
 
 class ProfileModelTest(TestCase):
-
     def setUp(self):
-        self.user = User.objects.create_user(
-            email='testuser@example.com',
-            username='testuser',
-            password='password123'
-        )
+        self.user = User.objects.create_user(email='testuser@example.com', username='testuser', password='password123')
 
     def test_profile_creation_signal(self):
         # The signal should have created a profile automatically
@@ -62,13 +57,8 @@ class ProfileModelTest(TestCase):
 
 
 class AddressModelTest(TestCase):
-
     def setUp(self):
-        self.user = User.objects.create_user(
-            email='testuser@example.com',
-            username='testuser',
-            password='password123'
-        )
+        self.user = User.objects.create_user(email='testuser@example.com', username='testuser', password='password123')
         self.address = Address.objects.create(
             user=self.user,
             province='Tehran',
@@ -76,7 +66,7 @@ class AddressModelTest(TestCase):
             postal_code='1234567890',
             full_address='Main Street',
             receiver_name='Test User',
-            receiver_phone='+989123456789'
+            receiver_phone='+989123456789',
         )
 
     def test_create_address(self):

@@ -1,9 +1,8 @@
 from django.core.cache import cache
-from django.db.models.signals import post_save, post_delete
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from .models import Category
-from .models import Review
+from .models import Category, Review
 
 
 @receiver([post_save, post_delete], sender=Category)
@@ -12,6 +11,7 @@ def invalidate_category_cache(sender, instance, created=False, **kwargs):
     Invalidate the cache for the category list when a category is created, updated or deleted.
     """
     import logging
+
     logger = logging.getLogger(__name__)
 
     action = "created" if kwargs.get('created', False) else "updated" if sender == post_save else "deleted"
@@ -37,6 +37,7 @@ def invalidate_category_cache(sender, instance, created=False, **kwargs):
             logger.info("Fallback: Entire cache cleared")
         except Exception as fallback_e:
             logger.error(f"Fallback cache clear also failed: {fallback_e}")
+
 
 @receiver(post_save, sender=Review)
 def update_rating_on_review_save(sender, instance, created, **kwargs):
@@ -91,7 +92,5 @@ def update_rating_on_review_delete(sender, instance, **kwargs):
         # Decrementally update the cache
         cached_data["total_rating"] -= instance.rating
         cached_data["count"] -= 1
-        cached_data["average"] = (
-            cached_data["total_rating"] / cached_data["count"] if cached_data["count"] > 0 else 0.0
-        )
+        cached_data["average"] = cached_data["total_rating"] / cached_data["count"] if cached_data["count"] > 0 else 0.0
         cache.set(cache_key, cached_data, 604800)  # Cache for 1 week (604800 seconds)

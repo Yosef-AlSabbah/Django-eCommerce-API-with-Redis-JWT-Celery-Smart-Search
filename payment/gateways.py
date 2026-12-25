@@ -1,9 +1,12 @@
-import requests
-from abc import ABC, abstractmethod
-from django.conf import settings
 import logging
+from abc import ABC, abstractmethod
+
+import requests
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
+
+REQUEST_TIMEOUT = 10  # seconds
 
 
 class PaymentGateway(ABC):
@@ -31,7 +34,7 @@ class ZibalGateway(PaymentGateway):
         }
         logger.info(f"Creating Zibal payment request for order {order_id}: {data}")
         try:
-            response = requests.post(f'{self.api_url}/request', json=data, headers=headers)
+            response = requests.post(f'{self.api_url}/request', json=data, headers=headers, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info(f"Zibal payment request response for order {order_id}: {response.json()}")
             return response.json()
@@ -47,7 +50,7 @@ class ZibalGateway(PaymentGateway):
         }
         logger.info(f"Verifying Zibal payment for trackId {payload_or_authority}: {data}")
         try:
-            response = requests.post(f'{self.api_url}/verify', json=data, headers=headers)
+            response = requests.post(f'{self.api_url}/verify', json=data, headers=headers, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info(f"Zibal payment verification response for trackId {payload_or_authority}: {response.json()}")
             return response.json()

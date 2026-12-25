@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
-from django.contrib.auth.models import PermissionsMixin, AbstractUser
+from django.contrib.auth.models import AbstractUser, PermissionsMixin
 from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
@@ -15,23 +15,12 @@ class Profile(models.Model):
     Model representing a user's profile.
     Connects to income, expenses, and allows for personal data storage.
     """
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="profile"
-    )
-    balance = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        default=0.0,
-        help_text="User's current balance."
-    )
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    balance = models.DecimalField(max_digits=10, decimal_places=2, default=0.0, help_text="User's current balance.")
     date_created = models.DateTimeField(auto_now_add=True)
     profile_pic = models.ImageField(
-        upload_to=profile_upload_to_unique,
-        blank=True,
-        null=True,
-        help_text="User's profile picture."
+        upload_to=profile_upload_to_unique, blank=True, null=True, help_text="User's profile picture."
     )
 
     # Add historical records field to track changes
@@ -69,25 +58,31 @@ class UserManager(BaseUserManager):
 # Custom User Model
 class UserAccount(AbstractUser, PermissionsMixin):
     email = models.EmailField(_('email address'), unique=True)
-    username = models.CharField(_('username'), max_length=30, unique=True, blank=False,
-                                help_text="User's unique username",
-                                validators=[
-                                    RegexValidator(
-                                        regex=r'^[\w-]+$',
-                                        message=_(
-                                            "Username can only contain letters, numbers, underscores, or hyphens.")
-                                    )
-                                ]
-                                )
-    phone_number = models.CharField(_('phone number'), max_length=15, unique=True, null=True, blank=True,
-                                    validators=[
-                                        RegexValidator(
-                                            regex=r'^\+?1?\d{9,15}$',
-                                            message=_(
-                                                "Phone number must be entered in the format: '+999999999'. Up to 15 digits allowed."
-                                            ),
-                                        )
-                                    ], )
+    username = models.CharField(
+        _('username'),
+        max_length=30,
+        unique=True,
+        blank=False,
+        help_text="User's unique username",
+        validators=[
+            RegexValidator(
+                regex=r'^[\w-]+$', message=_("Username can only contain letters, numbers, underscores, or hyphens.")
+            )
+        ],
+    )
+    phone_number = models.CharField(
+        _('phone number'),
+        max_length=15,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[
+            RegexValidator(
+                regex=r'^\+?1?\d{9,15}$',
+                message=_("Phone number must be entered in the format: '+999999999'. Up to 15 digits allowed."),
+            )
+        ],
+    )
     first_name = models.CharField(_('first name'), max_length=30, blank=True)
     last_name = models.CharField(_('last name'), max_length=30, blank=True)
     profile_image = models.ImageField(_('profile image'), upload_to='profile_images/', null=True, blank=True)

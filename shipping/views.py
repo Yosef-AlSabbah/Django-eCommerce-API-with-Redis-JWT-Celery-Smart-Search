@@ -1,9 +1,12 @@
-from rest_framework.views import APIView
-from rest_framework import status
 from django.shortcuts import get_object_or_404
-from orders.models import Order
-from .providers import PostexShippingProvider
+from rest_framework import status
+from rest_framework.views import APIView
+
 from ecommerce_api.core.api_standard_response import ApiResponse
+from orders.models import Order
+
+from .providers import PostexShippingProvider
+
 
 class CityListAPIView(APIView):
     def get(self, request, *args, **kwargs):
@@ -11,7 +14,9 @@ class CityListAPIView(APIView):
         response = provider.get_cities()
 
         if response.get('error'):
-            return ApiResponse.error(message='Failed to get city list', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return ApiResponse.error(
+                message='Failed to get city list', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
         return ApiResponse.success(data=response, status_code=status.HTTP_200_OK)
 
@@ -31,7 +36,9 @@ class CalculateShippingCostAPIView(APIView):
         response = provider.get_shipping_quote(order)
 
         if response.get('error') or not response.get('data'):
-            return ApiResponse.error(message='Failed to get shipping cost', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return ApiResponse.error(
+                message='Failed to get shipping cost', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
         # Assuming the first quote is the desired one
         shipping_cost = response['data'][0].get('price', 0)

@@ -1,0 +1,26 @@
+# Roadmap
+
+Ideas that are not built yet. Nothing here is a promise. If you want to work on one, open an issue
+first so that we can agree on the approach.
+
+## Shopping
+
+- Wishlist
+- "Back in stock" notifications and campaign messages by e-mail or SMS
+- Several warehouses per product
+- Tax rules by product type or region
+- Search in an external engine such as Elasticsearch, for very large catalogues
+
+## Orders and payments
+
+- Order status history, cancellation and refunds
+- Stock reservations that expire, and low-stock alerts
+- More payment and shipping providers
+
+## Chat
+
+- Online status, typing indicators and read receipts
+
+## Operations
+
+- Sales reports for staff

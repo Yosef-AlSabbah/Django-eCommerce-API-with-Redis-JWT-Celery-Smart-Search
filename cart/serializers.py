@@ -27,6 +27,7 @@ class CartSerializer(serializers.Serializer):
             return None
 
         from coupons.models import Coupon
+
         try:
             coupon = Coupon.objects.get(id=coupon_id, active=True)
             return {"code": coupon.code, "discount": coupon.discount}
@@ -42,10 +43,7 @@ class CartSerializer(serializers.Serializer):
         coupon_data = self.get_coupon(obj)
         if coupon_data:
             discount = total_price * (decimal.Decimal(coupon_data['discount']) / decimal.Decimal(100))
-            return {
-                "without_discount": total_price,
-                "with_discount": total_price - discount
-            }
+            return {"without_discount": total_price, "with_discount": total_price - discount}
         return {"without_discount": total_price, "with_discount": total_price}
 
 

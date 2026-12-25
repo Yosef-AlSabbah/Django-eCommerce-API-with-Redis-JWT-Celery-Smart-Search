@@ -1,6 +1,7 @@
 from rest_framework.routers import DefaultRouter
 from rest_framework_nested import routers
-from .views import ProductViewSet, CategoryViewSet, ReviewViewSet
+
+from .views import CategoryViewSet, ProductViewSet, ReviewViewSet
 
 router = DefaultRouter()
 router.register('products', ProductViewSet, basename='product')

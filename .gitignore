@@ -1,17 +1,26 @@
-.venv
-.idea
-Notes
-data
+# Python
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-*.DS_Store
-*.sock
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Project
 .env
-
-# Log files
+/staticfiles/
+/media/
 *.log
-
-# Database files
 *.rdb
+*.sqlite3
+*.sock
+data
+Notes
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store

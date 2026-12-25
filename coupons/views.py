@@ -1,7 +1,7 @@
 from logging import getLogger
 
-from drf_spectacular.utils import extend_schema, OpenApiResponse, extend_schema_view
-from rest_framework import viewsets, permissions, status
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -78,10 +78,7 @@ class CouponViewSet(viewsets.ModelViewSet):
             partial = kwargs.pop('partial', False)
             instance = self.get_object()
             if 'code' in request.data and request.data['code'] != instance.code:
-                return Response(
-                    {"detail": "Coupon code cannot be modified."},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                return Response({"detail": "Coupon code cannot be modified."}, status=status.HTTP_400_BAD_REQUEST)
             serializer = self.get_serializer(instance, data=request.data, partial=partial)
             serializer.is_valid(raise_exception=True)
             self.perform_update(serializer)
@@ -98,10 +95,7 @@ class CouponViewSet(viewsets.ModelViewSet):
             instance = self.get_object()
             instance.active = False
             instance.save()
-            return Response(
-                {"detail": "Coupon has been marked as inactive."},
-                status=status.HTTP_200_OK
-            )
+            return Response({"detail": "Coupon has been marked as inactive."}, status=status.HTTP_200_OK)
         except Exception as e:
             logger.error(f"Error deactivating coupon: {e}", exc_info=True)
             raise
@@ -111,7 +105,7 @@ class CouponViewSet(viewsets.ModelViewSet):
         methods=['post'],
         url_path='apply-coupon',
         url_name='apply-coupon',
-        permission_classes=[permissions.AllowAny]
+        permission_classes=[permissions.AllowAny],
     )
     def apply(self, request):
         """
@@ -121,41 +115,30 @@ class CouponViewSet(viewsets.ModelViewSet):
             cart = Cart(request)
             code = request.data.get('code')
             if not code:
-                return Response(
-                    {"detail": "Coupon code is required."},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                return Response({"detail": "Coupon code is required."}, status=status.HTTP_400_BAD_REQUEST)
 
             try:
                 coupon = Coupon.objects.get(code__iexact=code, active=True)
             except Coupon.DoesNotExist:
-                return Response(
-                    {"detail": "Invalid or inactive coupon code."},
-                    status=status.HTTP_404_NOT_FOUND
-                )
+                return Response({"detail": "Invalid or inactive coupon code."}, status=status.HTTP_404_NOT_FOUND)
 
             if not coupon.is_valid():
-                return Response(
-                    {"detail": "Coupon is not valid at this time."},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                return Response({"detail": "Coupon is not valid at this time."}, status=status.HTTP_400_BAD_REQUEST)
 
             if coupon.usage_count >= coupon.max_usage:
                 return Response(
-                    {"detail": "This coupon has reached its usage limit."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    {"detail": "This coupon has reached its usage limit."}, status=status.HTTP_400_BAD_REQUEST
                 )
 
             if cart.get_total_price() < coupon.min_purchase_amount:
                 return Response(
                     {"detail": f"A minimum purchase of {coupon.min_purchase_amount} is required to use this coupon."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             request.session['coupon_id'] = coupon.id
             return Response(
-                {"detail": "Coupon applied successfully.", "discount": coupon.discount},
-                status=status.HTTP_200_OK
+                {"detail": "Coupon applied successfully.", "discount": coupon.discount}, status=status.HTTP_200_OK
             )
         except Exception as e:
             logger.error(f"Error applying coupon: {e}", exc_info=True)

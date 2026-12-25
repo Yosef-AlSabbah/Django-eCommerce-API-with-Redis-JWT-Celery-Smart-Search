@@ -1,11 +1,13 @@
-from django.test import TestCase
-from django.utils import timezone
 from datetime import timedelta
-from .models import OTPCode
-from rest_framework.test import APITestCase
 from unittest.mock import patch
-from django.urls import reverse
+
 from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APITestCase
+
+from .models import OTPCode
 
 User = get_user_model()
 
@@ -14,17 +16,13 @@ class OTPCodeModelTest(TestCase):
     def test_is_expired(self):
         # Create an expired OTP
         expired_otp = OTPCode.objects.create(
-            phone="1234567890",
-            code="123456",
-            expires_at=timezone.now() - timedelta(minutes=1)
+            phone="1234567890", code="123456", expires_at=timezone.now() - timedelta(minutes=1)
         )
         self.assertTrue(expired_otp.is_expired())
 
         # Create a non-expired OTP
         non_expired_otp = OTPCode.objects.create(
-            phone="1234567890",
-            code="654321",
-            expires_at=timezone.now() + timedelta(minutes=1)
+            phone="1234567890", code="654321", expires_at=timezone.now() + timedelta(minutes=1)
         )
         self.assertFalse(non_expired_otp.is_expired())
 
@@ -55,9 +53,7 @@ class VerifyOTPTest(APITestCase):
         self.phone = '1234567890'
         self.code = '123456'
         self.otp = OTPCode.objects.create(
-            phone=self.phone,
-            code=self.code,
-            expires_at=timezone.now() + timedelta(minutes=5)
+            phone=self.phone, code=self.code, expires_at=timezone.now() + timedelta(minutes=5)
         )
         self.url = reverse('sms:verify-otp')
 

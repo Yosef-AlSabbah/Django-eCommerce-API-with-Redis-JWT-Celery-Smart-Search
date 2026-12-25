@@ -1,13 +1,16 @@
-from decimal import Decimal
-from django.utils import timezone
 from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.core import mail
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
-from django.contrib.auth import get_user_model
-from shop.models import Product, Category
-from coupons.models import Coupon
+
 from account.models import Address
+from coupons.models import Coupon
+from shop.models import Category, Product
 
 User = get_user_model()
 
@@ -23,10 +26,11 @@ class OrderIntegrationTest(APITestCase):
         """
         # Create a user
         self.user = User.objects.create_user(
+            username='testuser',
             email='testuser@example.com',
             password='testpassword123',
             first_name='Test',
-            last_name='User'
+            last_name='User',
         )
         self.user.is_active = True
         self.user.save()
@@ -42,10 +46,6 @@ class OrderIntegrationTest(APITestCase):
             price=Decimal('100.00'),
             stock=10,
             user=self.user,
-            weight=1.0,
-            length=1.0,
-            width=1.0,
-            height=1.0
         )
 
         # Create a coupon
@@ -54,7 +54,7 @@ class OrderIntegrationTest(APITestCase):
             discount=20,  # 20% discount
             active=True,
             valid_from=timezone.now(),
-            valid_to=timezone.now() + timedelta(days=1)
+            valid_to=timezone.now() + timedelta(days=1),
         )
 
         # Create an address
@@ -65,7 +65,7 @@ class OrderIntegrationTest(APITestCase):
             postal_code='1234567890',
             full_address='Azadi St.',
             receiver_name='Test User',
-            receiver_phone='09123456789'
+            receiver_phone='09123456789',
         )
 
     def test_add_to_cart_apply_coupon_create_order(self):
@@ -82,7 +82,6 @@ class OrderIntegrationTest(APITestCase):
         # 1. Add product to cart
         add_to_cart_url = reverse('api-v1:cart-add', kwargs={'product_id': self.product.product_id})
         response = self.client.post(add_to_cart_url, {'quantity': 2, 'override': True}, format='json')
-        print(response.content)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(self.client.session['cart'][str(self.product.product_id)]['quantity'], 2)
 
@@ -99,7 +98,7 @@ class OrderIntegrationTest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         # 4. Verify the order
-        self.assertEqual(response.data['user'], self.user.get_full_name())
+        self.assertEqual(response.data['user'], self.user.username)
         self.assertEqual(response.data['coupon'], self.coupon.code)
 
         # Check subtotal (2 * 100)
@@ -120,3 +119,9 @@ class OrderIntegrationTest(APITestCase):
 
         # Verify cart is cleared
         self.assertNotIn('cart', self.client.session)
+        self.assertNotIn('coupon_id', self.client.session)
+
+        # Verify the confirmation e-mail
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn(response.data['order_id'], mail.outbox[0].body)

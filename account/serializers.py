@@ -2,13 +2,14 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import Profile, Address
+from .models import Address, Profile
 
 User = get_user_model()
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
     """Serializer for handling the current user's profile, combining User and Profile fields."""
+
     # Serialize fields from the User model directly
     first_name = serializers.CharField(source="user.first_name", required=False)
     last_name = serializers.CharField(source="user.last_name", required=False)
@@ -27,8 +28,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
         fields = [
-            "username", "email", "password", "first_name", "last_name",
-            "phone_number", "profile_pic",
+            "username",
+            "email",
+            "password",
+            "first_name",
+            "last_name",
+            "phone_number",
+            "profile_pic",
         ]
 
     def validate_profile_pic(self, value):
@@ -45,6 +51,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             return value  # Allow blank phone numbers if the field is optional
 
         import re
+
         pattern = r'^\+?1?\d{9,15}$'
         if not re.match(pattern, value):
             raise serializers.ValidationError(
@@ -105,4 +112,13 @@ class RefreshTokenSerializer(serializers.Serializer):
 class AddressSerializer(serializers.ModelSerializer):
     class Meta:
         model = Address
-        fields = ['id', 'province', 'city', 'city_code', 'postal_code', 'full_address', 'receiver_name', 'receiver_phone']
+        fields = [
+            'id',
+            'province',
+            'city',
+            'city_code',
+            'postal_code',
+            'full_address',
+            'receiver_name',
+            'receiver_phone',
+        ]

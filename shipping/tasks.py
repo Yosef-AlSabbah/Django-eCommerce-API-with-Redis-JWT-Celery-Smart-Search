@@ -1,6 +1,9 @@
 from celery import shared_task
-from .providers import PostexShippingProvider
+
 from orders.models import Order
+
+from .providers import PostexShippingProvider
+
 
 @shared_task
 def create_postex_shipment_task(order_id):

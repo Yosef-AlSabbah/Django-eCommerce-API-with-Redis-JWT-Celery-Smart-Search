@@ -14,19 +14,18 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from debug_toolbar.toolbar import debug_toolbar_urls
+
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
 from django.http import JsonResponse
-from django.urls import path, include
-from django.views.decorators.csrf import csrf_exempt
+from django.urls import include, path
 from django.views.decorators.http import require_http_methods
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
+from account.views import ActivateView
 from shop.feeds import TrendingProductsFeed
 from shop.sitemaps import ProductSitemap
-from account.views import ActivateView
 
 sitemaps = {
     'products': ProductSitemap,
@@ -36,18 +35,20 @@ sitemaps = {
 @require_http_methods(["GET"])
 def api_root(request):
     """Root API endpoint that provides information about available endpoints"""
-    return JsonResponse({
-        'message': 'E-commerce API',
-        'version': '1.0',
-        'status': 'healthy',
-        'endpoints': {
-            'auth': '/auth/',
-            'api': '/api/v1/',
-            'admin': '/admin/',
-            'payment': '/payment/',
-            'docs': '/api/schema/swagger-ui/',
+    return JsonResponse(
+        {
+            'message': 'E-commerce API',
+            'version': '1.0',
+            'status': 'healthy',
+            'endpoints': {
+                'auth': '/auth/',
+                'api': '/api/v1/',
+                'admin': '/admin/',
+                'payment': '/payment/',
+                'docs': '/api/schema/swagger-ui/',
+            },
         }
-    })
+    )
 
 
 urlpatterns = [
@@ -72,7 +73,10 @@ urlpatterns = [
     path('social-auth/', include('social_django.urls', namespace='social')),
 ]
 
-urlpatterns += debug_toolbar_urls()
+if 'debug_toolbar' in settings.INSTALLED_APPS:
+    from debug_toolbar.toolbar import debug_toolbar_urls
+
+    urlpatterns += debug_toolbar_urls()
 
 if settings.DEBUG:
     from django.conf.urls.static import static

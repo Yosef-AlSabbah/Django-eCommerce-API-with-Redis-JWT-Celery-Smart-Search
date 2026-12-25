@@ -1,7 +1,7 @@
 import uuid
 
 from django.conf import settings
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 from slugify import slugify
@@ -57,11 +57,7 @@ class Product(SluggedModel):
     stock = models.IntegerField(validators=[MinValueValidator(0)])
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
-    thumbnail = models.ImageField(
-        null=True,
-        blank=True,
-        upload_to=product_upload_to_unique
-    )
+    thumbnail = models.ImageField(null=True, blank=True, upload_to=product_upload_to_unique)
     category = models.ForeignKey(
         Category,
         related_name="products",
@@ -93,6 +89,7 @@ class Product(SluggedModel):
         Handles duplicate slugs by appending a unique identifier.
         """
         from datetime import date
+
         from django.utils.crypto import get_random_string
 
         base_slug = f"{slugify(self.name)}-{date.today().strftime('%Y-%m-%d')}"
@@ -120,16 +117,8 @@ class Product(SluggedModel):
 
 
 class Review(models.Model):
-    product = models.ForeignKey(
-        Product,
-        related_name="reviews",
-        on_delete=models.CASCADE
-    )
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        related_name="reviews",
-        on_delete=models.CASCADE
-    )
+    product = models.ForeignKey(Product, related_name="reviews", on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="reviews", on_delete=models.CASCADE)
     rating = models.PositiveSmallIntegerField(
         validators=[
             MinValueValidator(1),
@@ -152,7 +141,7 @@ class Review(models.Model):
             models.UniqueConstraint(
                 fields=['user', 'product'],
                 name='unique_user_product_review',
-                violation_error_message='A user can only leave one review per product.'
+                violation_error_message='A user can only leave one review per product.',
             )
         ]
 

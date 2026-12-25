@@ -1,9 +1,12 @@
-import requests
-from abc import ABC, abstractmethod
-from django.conf import settings
 import logging
+from abc import ABC, abstractmethod
+
+import requests
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
+
+REQUEST_TIMEOUT = 10  # seconds
 
 
 class SmsProvider(ABC):
@@ -40,7 +43,7 @@ class SmsIrProvider(SmsProvider):
         }
         logger.info(f"Sending OTP to {phone} via sms.ir: {data}")
         try:
-            response = requests.post(f'{self.api_url}/send/verify', json=data, headers=headers)
+            response = requests.post(f'{self.api_url}/send/verify', json=data, headers=headers, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             logger.info(f"sms.ir OTP response for {phone}: {response.json()}")
             return response.json()
@@ -56,7 +59,9 @@ class SmsIrProvider(SmsProvider):
         }
         logger.info(f"Sending text message to {phone} via sms.ir: {data}")
         try:
-            response = requests.post(f'{self.api_url}/send/bulk', json=data, headers=self._get_headers())
+            response = requests.post(
+                f'{self.api_url}/send/bulk', json=data, headers=self._get_headers(), timeout=REQUEST_TIMEOUT
+            )
             response.raise_for_status()
             logger.info(f"sms.ir text message response for {phone}: {response.json()}")
             return response.json()

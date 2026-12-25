@@ -103,11 +103,15 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.send_error('Failed to save message. Please try again.')
             return
 
-        await self.send(text_data=json.dumps({
-            'type': 'message_sent',
-            'message_id': message.id,
-            'timestamp': message.sent_at.isoformat(),
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'type': 'message_sent',
+                    'message_id': message.id,
+                    'timestamp': message.sent_at.isoformat(),
+                }
+            )
+        )
 
         event = {
             'type': 'chat_message',
@@ -122,13 +126,17 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     async def chat_message(self, event):
         """Forward a delivered message to the WebSocket."""
-        await self.send(text_data=json.dumps({
-            'message': event['message'],
-            'sender': event['sender'],
-            'recipient': event['recipient'],
-            'datetime': event['datetime'],
-            'message_id': event['message_id'],
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event['message'],
+                    'sender': event['sender'],
+                    'recipient': event['recipient'],
+                    'datetime': event['datetime'],
+                    'message_id': event['message_id'],
+                }
+            )
+        )
 
     async def send_error(self, error):
         await self.send(text_data=json.dumps({'error': error}))
@@ -155,8 +163,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
         product, or who ordered it.
         """
         return (
-            get_user_model().objects
-            .filter(username=username)
+            get_user_model()
+            .objects.filter(username=username)
             .filter(
                 Q(sent_chat_messages__product=self.product, sent_chat_messages__recipient=self.user)
                 | Q(orders__items__product=self.product)

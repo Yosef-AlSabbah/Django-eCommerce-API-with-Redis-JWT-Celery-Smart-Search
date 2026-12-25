@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from orders.models import Order, OrderItem
-from shop.models import Product, Category
+from shop.models import Category, Product
 
 User = get_user_model()
 

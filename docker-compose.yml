@@ -1,96 +1,97 @@
-version: '3.8'
+# The whole stack. Only nginx is reachable from outside this machine.
+#
+#   cp .env.example .env
+#   docker compose up -d --build --wait
+
+x-app: &app
+  build: .
+  image: django-ecommerce-api
+  env_file: .env
+  restart: unless-stopped
 
 services:
   web:
-    build: .
-    container_name: backend
+    <<: *app
     entrypoint: /code/entrypoint.sh
     command: >
-      sh -c "
-      gunicorn ecommerce_api.wsgi:application --bind 0.0.0.0:8000
-      "
+      uvicorn ecommerce_api.asgi:application --host 0.0.0.0 --port 8000
+      --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips '*'
     volumes:
-      - .:/code
       - static_volume:/code/staticfiles
       - media_volume:/code/media
     expose:
       - 8000
-    env_file:
-      - .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
-      - database
-      - cache
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
 
   database:
     image: postgres:17-alpine
-    container_name: database
+    restart: unless-stopped
     volumes:
       - database:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-db}
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   cache:
     image: redis:8.0-alpine
-    container_name: cache
-    ports:
-      - "6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   celery_worker:
-    build: .
-    container_name: celery_worker
+    <<: *app
     command: celery -A ecommerce_api worker -l info
     volumes:
-      - .:/code
-    env_file:
-      - .env
-    depends_on:
-      - cache
-      - database
+      - media_volume:/code/media
+    depends_on: &after_web  # `web` applies the migrations
+      web:
+        condition: service_healthy
 
   celery_beat:
-    build: .
-    container_name: celery_beat
+    <<: *app
     command: celery -A ecommerce_api beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
-    volumes:
-      - .:/code
-    env_file:
-      - .env
-    depends_on:
-      - cache
-      - database
+    depends_on: *after_web
 
+  # Start it with: docker compose --profile monitoring up -d
   flower:
-    build: .
-    container_name: flower
+    <<: *app
+    profiles: [monitoring]
     command: celery -A ecommerce_api flower --address=0.0.0.0 --port=5555
+    environment:
+      FLOWER_BASIC_AUTH: ${FLOWER_BASIC_AUTH:-}
     ports:
-      - "5555:5555"
-    env_file:
-      - .env
-    depends_on:
-      - cache
-      - celery_worker
+      - "127.0.0.1:5555:5555"
+    depends_on: *after_web
 
   nginx:
     image: nginx:1.27-alpine
-    container_name: nginx
+    restart: unless-stopped
     ports:
-      - "80:80"
+      - "${HTTP_PORT:-80}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - static_volume:/code/staticfiles
-      - media_volume:/code/media
-    depends_on:
-      - web
+      - static_volume:/code/staticfiles:ro
+      - media_volume:/code/media:ro
+    depends_on: *after_web
 
 volumes:
   database:

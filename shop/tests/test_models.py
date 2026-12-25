@@ -1,10 +1,10 @@
-
-from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.utils import IntegrityError
-from shop.models import Category, Product, Review
+from django.test import TestCase
+
 from orders.models import Order, OrderItem
+from shop.models import Category, Product, Review
 
 User = get_user_model()
 
@@ -45,21 +45,17 @@ class ProductModelTest(TestCase):
         self.assertTrue(product.slug.startswith('test-product'))
 
     def test_in_stock_manager(self):
-        product1 = Product.objects.create(
-            name='Product 1', price=10, stock=5, category=self.category, user=self.user)
-        product2 = Product.objects.create(
-            name='Product 2', price=20, stock=0, category=self.category, user=self.user)
+        product1 = Product.objects.create(name='Product 1', price=10, stock=5, category=self.category, user=self.user)
+        product2 = Product.objects.create(name='Product 2', price=20, stock=0, category=self.category, user=self.user)
         self.assertIn(product1, Product.in_stock.all())
         self.assertNotIn(product2, Product.in_stock.all())
 
     def test_product_str(self):
-        product = Product.objects.create(
-            name='Test Product', price=10, stock=5, category=self.category, user=self.user)
+        product = Product.objects.create(name='Test Product', price=10, stock=5, category=self.category, user=self.user)
         self.assertEqual(str(product), f'Product: Test Product (ID: {product.product_id})')
 
     def test_get_absolute_url(self):
-        product = Product.objects.create(
-            name='Test Product', price=10, stock=5, category=self.category, user=self.user)
+        product = Product.objects.create(name='Test Product', price=10, stock=5, category=self.category, user=self.user)
         self.assertEqual(product.get_absolute_url(), f'/api/v1/products/{product.slug}/')
 
 
@@ -79,45 +75,20 @@ class ReviewModelTest(TestCase):
         OrderItem.objects.create(order=self.order, product=self.product, quantity=1)
 
     def test_review_creation(self):
-        review = Review(
-            product=self.product,
-            user=self.user1,
-            rating=5,
-            comment='Great product!'
-        )
+        review = Review(product=self.product, user=self.user1, rating=5, comment='Great product!')
         review.save()  # Should not raise ValidationError
         self.assertEqual(Review.objects.count(), 1)
 
     def test_review_unique_constraint(self):
-        Review.objects.create(
-            product=self.product,
-            user=self.user1,
-            rating=5,
-            comment='Great product!'
-        )
+        Review.objects.create(product=self.product, user=self.user1, rating=5, comment='Great product!')
         with self.assertRaises(IntegrityError):
-            Review.objects.create(
-                product=self.product,
-                user=self.user1,
-                rating=4,
-                comment='Another review.'
-            )
+            Review.objects.create(product=self.product, user=self.user1, rating=4, comment='Another review.')
 
     def test_review_creation_without_purchase(self):
         with self.assertRaises(ValidationError):
-            review = Review(
-                product=self.product,
-                user=self.user2,
-                rating=5,
-                comment='I did not buy this.'
-            )
+            review = Review(product=self.product, user=self.user2, rating=5, comment='I did not buy this.')
             review.save()
 
     def test_review_str(self):
-        review = Review.objects.create(
-            product=self.product,
-            user=self.user1,
-            rating=5,
-            comment='Great product!'
-        )
+        review = Review.objects.create(product=self.product, user=self.user1, rating=5, comment='Great product!')
         self.assertEqual(str(review), f'Review by {self.user1} for {self.product} - {review.rating} stars')

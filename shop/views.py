@@ -3,32 +3,26 @@ from logging import getLogger
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
-from django.views.decorators.vary import vary_on_headers
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import (
-    extend_schema_view,
-    extend_schema,
-    OpenApiResponse,
-    OpenApiParameter,
     OpenApiExample,
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
 )
-from rest_framework import permissions
-from rest_framework import viewsets
+from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
-from taggit.models import Tag
 
-from cart.cart import Cart
 from ecommerce_api.core.mixins import PaginationMixin
 from ecommerce_api.core.permissions import IsOwnerOrStaff
-from shop.filters import ProductFilter, InStockFilterBackend, ProductSearchFilterBackend
-from .models import Product, Category
-from .models import Review
-from .recommender import Recommender
-from .serializers import ProductSerializer, CategorySerializer, ProductDetailSerializer
-from .serializers import ReviewSerializer
+from shop.filters import InStockFilterBackend, ProductFilter, ProductSearchFilterBackend
+
+from .models import Category, Product, Review
+from .serializers import CategorySerializer, ProductDetailSerializer, ProductSerializer, ReviewSerializer
 
 logger = getLogger(__name__)
 
@@ -43,13 +37,13 @@ logger = getLogger(__name__)
             401: OpenApiResponse(description="Authentication required."),
             403: OpenApiResponse(description="Permission denied."),
             404: OpenApiResponse(description="Review not found."),
-        }
+        },
     ),
     list=extend_schema(
         operation_id="review_list",
         description="List all reviews for a product.",
         tags=["Reviews"],
-        responses={200: OpenApiResponse(description="Reviews retrieved successfully.")}
+        responses={200: OpenApiResponse(description="Reviews retrieved successfully.")},
     ),
     create=extend_schema(
         operation_id="review_create",
@@ -59,7 +53,7 @@ logger = getLogger(__name__)
             201: OpenApiResponse(description="Review created successfully."),
             400: OpenApiResponse(description="Invalid input data."),
             401: OpenApiResponse(description="Authentication required."),
-        }
+        },
     ),
     update=extend_schema(
         operation_id="review_update",
@@ -71,7 +65,7 @@ logger = getLogger(__name__)
             401: OpenApiResponse(description="Authentication required."),
             403: OpenApiResponse(description="Permission denied."),
             404: OpenApiResponse(description="Review not found."),
-        }
+        },
     ),
     partial_update=extend_schema(
         operation_id="review_partial_update",
@@ -83,7 +77,7 @@ logger = getLogger(__name__)
             401: OpenApiResponse(description="Authentication required."),
             403: OpenApiResponse(description="Permission denied."),
             404: OpenApiResponse(description="Review not found."),
-        }
+        },
     ),
     destroy=extend_schema(
         operation_id="review_destroy",
@@ -94,15 +88,17 @@ logger = getLogger(__name__)
             401: OpenApiResponse(description="Authentication required."),
             403: OpenApiResponse(description="Permission denied."),
             404: OpenApiResponse(description="Review not found."),
-        }
+        },
     ),
 )
 class ReviewViewSet(viewsets.ModelViewSet):
     """
     API endpoint for creating, updating, deleting, and listing reviews for a specific product.
     Only authenticated users can create reviews. Only the review owner or a staff member can delete reviews.
-    Only the review owner can update reviews. Users can only leave one review per product, and only for products they have purchased.
+    Only the review owner can update reviews. Users can only leave one review per product, and only for
+    products they have purchased.
     """
+
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
 
@@ -128,14 +124,15 @@ class ReviewViewSet(viewsets.ModelViewSet):
             # Check if user has purchased this product and the order is completed before saving
             # Skip this check in test environments
             from django.conf import settings
+
             is_testing = getattr(settings, 'TESTING', False)
 
             if not is_testing:
                 # Check if user has a completed order containing this product
                 from orders.models import Order
+
                 completed_order_exists = product.order_items.filter(
-                    order__user=self.request.user,
-                    order__status=Order.Status.PAID
+                    order__user=self.request.user, order__status=Order.Status.PAID
                 ).exists()
 
                 if not completed_order_exists:
@@ -145,7 +142,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
             logger.info("Review created for product slug: %s by user id: %s", product_slug, self.request.user.id)
         except ValidationError as e:
             logger.error("Validation error creating review for product slug: %s: %s", product_slug, e)
-            raise PermissionDenied(detail=str(e.message))
+            raise PermissionDenied(detail=str(e.message)) from e
         except Exception as e:
             logger.error("Error creating review for product slug: %s: %s", product_slug, e, exc_info=True)
             raise
@@ -157,17 +154,9 @@ class ReviewViewSet(viewsets.ModelViewSet):
         description=r"List all products with filtering, ordering, and search capabilities. Cached for 5 minutes.",
         tags=[r"Products"],
         parameters=[
+            OpenApiParameter(name=r"tag", description=r"Filter products by tag slug", required=False, type=str),
             OpenApiParameter(
-                name=r"tag",
-                description=r"Filter products by tag slug",
-                required=False,
-                type=str
-            ),
-            OpenApiParameter(
-                name=r"category",
-                description=r"Filter products by category slug",
-                required=False,
-                type=str
+                name=r"category", description=r"Filter products by category slug", required=False, type=str
             ),
         ],
         examples=[
@@ -178,17 +167,11 @@ class ReviewViewSet(viewsets.ModelViewSet):
                     "next": r"http://api.example.com/products/?page=2",
                     "previous": None,
                     "results": [
-                        {
-                            "id": 1,
-                            "name": "Sample Product",
-                            "price": "19.99",
-                            "stock": 50,
-                            "slug": "sample-product"
-                        }
-                    ]
-                }
+                        {"id": 1, "name": "Sample Product", "price": "19.99", "stock": 50, "slug": "sample-product"}
+                    ],
+                },
             )
-        ]
+        ],
     ),
     retrieve=extend_schema(
         operation_id=r"product\_retrieve",
@@ -197,7 +180,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
         responses={
             200: OpenApiResponse(description=r"Product details retrieved successfully."),
             404: OpenApiResponse(description=r"Product not found."),
-        }
+        },
     ),
     create=extend_schema(
         operation_id=r"product\_create",
@@ -208,7 +191,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
             400: OpenApiResponse(description=r"Invalid input data."),
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Permission denied - must be owner or staff."),
-        }
+        },
     ),
     update=extend_schema(
         operation_id=r"product\_update",
@@ -220,7 +203,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Permission denied - must be owner or staff."),
             404: OpenApiResponse(description=r"Product not found."),
-        }
+        },
     ),
     partial_update=extend_schema(
         operation_id=r"product\_partial\_update",
@@ -232,7 +215,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Permission denied - must be owner or staff."),
             404: OpenApiResponse(description=r"Product not found."),
-        }
+        },
     ),
     destroy=extend_schema(
         operation_id=r"product\_destroy",
@@ -243,24 +226,24 @@ class ReviewViewSet(viewsets.ModelViewSet):
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Permission denied - must be owner or staff."),
             404: OpenApiResponse(description=r"Product not found."),
-        }
+        },
     ),
     list_user_products=extend_schema(
         operation_id=r"product\_list\_user",
-        description=r"List products belonging to the authenticated user or a specified user by username. Cached for 1 week.",
+        description=r"List products belonging to the authenticated user or a specified user by username.",
         tags=[r"Products"],
         parameters=[
             OpenApiParameter(
                 name="username",
                 description="Filter products by the username of the user. Optional.",
                 required=False,
-                type=str
+                type=str,
             ),
         ],
         responses={
             200: OpenApiResponse(description=r"User products retrieved successfully."),
             401: OpenApiResponse(description=r"Authentication required."),
-        }
+        },
     ),
 )
 class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
@@ -269,6 +252,7 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
     Supports listing, retrieving, creating, updating, and deleting products.
     Includes filtering, ordering, and recommendations.
     """
+
     queryset = Product.objects.prefetch_related(r'category', r'tags', r'attributes__attribute')
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrStaff]
     serializer_class = ProductSerializer
@@ -341,7 +325,7 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
         tags=[r"Categories"],
         responses={
             200: OpenApiResponse(description=r"Categories retrieved successfully."),
-        }
+        },
     ),
     retrieve=extend_schema(
         operation_id=r"category\_retrieve",
@@ -350,7 +334,7 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
         responses={
             200: OpenApiResponse(description=r"Category details retrieved successfully."),
             404: OpenApiResponse(description=r"Category not found."),
-        }
+        },
     ),
     create=extend_schema(
         operation_id=r"category\_create",
@@ -361,7 +345,7 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
             400: OpenApiResponse(description=r"Invalid input data."),
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Admin privileges required."),
-        }
+        },
     ),
     update=extend_schema(
         operation_id=r"category\_update",
@@ -373,7 +357,7 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Admin privileges required."),
             404: OpenApiResponse(description=r"Category not found."),
-        }
+        },
     ),
     partial_update=extend_schema(
         operation_id=r"category\_partial\_update",
@@ -385,7 +369,7 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Admin privileges required."),
             404: OpenApiResponse(description=r"Category not found."),
-        }
+        },
     ),
     destroy=extend_schema(
         operation_id=r"category\_destroy",
@@ -396,7 +380,7 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
             401: OpenApiResponse(description=r"Authentication required."),
             403: OpenApiResponse(description=r"Admin privileges required."),
             404: OpenApiResponse(description=r"Category not found."),
-        }
+        },
     ),
 )
 class CategoryViewSet(PaginationMixin, viewsets.ModelViewSet):
@@ -405,6 +389,7 @@ class CategoryViewSet(PaginationMixin, viewsets.ModelViewSet):
     Allows listing and retrieving categories for all users.
     Creation, update, and deletion require admin privileges.
     """
+
     queryset = Category.objects.prefetch_related('attributes').all()
     permission_classes = [permissions.AllowAny]
     serializer_class = CategorySerializer
@@ -420,6 +405,7 @@ class CategoryViewSet(PaginationMixin, viewsets.ModelViewSet):
     # Remove the cache_page decorator and implement custom caching
     def list(self, request, *args, **kwargs):
         from django.core.cache import cache
+
         try:
             logger.info("Listing categories")
 
@@ -440,6 +426,7 @@ class CategoryViewSet(PaginationMixin, viewsets.ModelViewSet):
             else:
                 # Return cached data
                 from rest_framework.response import Response
+
                 return Response(cached_data)
 
         except Exception as e:
@@ -449,11 +436,12 @@ class CategoryViewSet(PaginationMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         from django.db import IntegrityError
         from rest_framework.exceptions import ValidationError
+
         try:
             serializer.save()
         except IntegrityError as e:
             logger.error("Integrity error creating category: %s", e, exc_info=True)
-            raise ValidationError({"name": "A category with this name or slug already exists."})
+            raise ValidationError({"name": "A category with this name or slug already exists."}) from e
         except Exception as e:
             logger.error("Error creating category: %s", e, exc_info=True)
             raise
