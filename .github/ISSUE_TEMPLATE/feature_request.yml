@@ -4,7 +4,7 @@ labels: [enhancement]
 body:
   - type: markdown
     attributes:
-      value: Please look at the [roadmap](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/blob/master/docs/ROADMAP.md) and the open issues first.
+      value: Please look at the [roadmap](https://github.com/Yosef-AlSabbah/hypex-commerce-api/blob/master/docs/ROADMAP.md) and the open issues first.
   - type: textarea
     id: problem
     attributes:

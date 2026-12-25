@@ -8,7 +8,7 @@ copy up to date. Forks and older commits do not receive separate fixes.
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through
-[GitHub private vulnerability reporting](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/security/advisories/new).
+[GitHub private vulnerability reporting](https://github.com/Yosef-AlSabbah/hypex-commerce-api/security/advisories/new).
 Do not open a public issue or pull request for a problem that is not fixed yet.
 
 A good report contains:
