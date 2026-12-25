@@ -149,6 +149,15 @@ def delete_order(order):
     order.delete()
 
 
+def get_unpaid_checkouts():
+    """
+    Orders from the checkout that nobody paid. Orders without a history are left out: staff made them by hand,
+    or they are older than the history, and nobody expects that they are canceled all at once.
+    """
+    placed = OrderStatusChange.objects.filter(order=OuterRef('pk'), status=Order.Status.PENDING)
+    return Order.objects.filter(Exists(placed), status=Order.Status.PENDING)
+
+
 def cancel_unpaid_orders():
     """Cancel orders that were not paid in time, so that others can buy the items. Returns their number."""
     if not settings.UNPAID_ORDER_HOURS:
@@ -159,11 +168,14 @@ def cancel_unpaid_orders():
     paying = Payment.objects.filter(
         order=OuterRef('pk'), status=Payment.Status.PENDING, created__gt=now - timedelta(hours=1)
     )
-    unpaid = Order.objects.filter(
-        ~Exists(paying) | Q(order_date__lt=deadline - timedelta(hours=2)),
-        status=Order.Status.PENDING,
-        order_date__lt=deadline,
-    ).exclude(payment_status=Order.PaymentStatus.SUCCESS)
+    unpaid = (
+        get_unpaid_checkouts()
+        .filter(
+            ~Exists(paying) | Q(order_date__lt=deadline - timedelta(hours=2)),
+            order_date__lt=deadline,
+        )
+        .exclude(payment_status=Order.PaymentStatus.SUCCESS)
+    )
 
     canceled = 0
     for order_id in list(unpaid.values_list('pk', flat=True)):
@@ -182,8 +194,7 @@ def check_unpaid_orders(user):
         return
     # Locked, so that concurrent requests are counted one after the other.
     get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
-    unpaid = Order.objects.filter(user=user, status=Order.Status.PENDING)
-    if unpaid.count() >= settings.MAX_UNPAID_ORDERS:
+    if get_unpaid_checkouts().filter(user=user).count() >= settings.MAX_UNPAID_ORDERS:
         raise ValidationError('You have too many unpaid orders. Please pay or cancel them first.')
 
 

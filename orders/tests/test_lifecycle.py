@@ -152,6 +152,15 @@ class UnpaidOrderTest(LifecycleTestCase):
         Order.objects.update(order_date=timezone.now() - timedelta(hours=27))
         self.assertEqual(cancel_unpaid_orders(), 1)
 
+    @override_settings(UNPAID_ORDER_HOURS=24, MAX_UNPAID_ORDERS=1)
+    def test_orders_from_before_the_history_are_left_alone(self):
+        order = self.place(quantity=1)
+        order.history.all().delete()
+        Order.objects.update(order_date=timezone.now() - timedelta(days=99))
+        self.assertEqual(cancel_unpaid_orders(), 0)
+        self.assertStock(9)
+        self.place(quantity=1)
+
     @override_settings(MAX_UNPAID_ORDERS=1)
     def test_unpaid_orders_are_limited(self):
         order = self.place(quantity=1)

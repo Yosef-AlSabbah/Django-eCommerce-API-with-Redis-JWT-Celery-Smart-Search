@@ -64,6 +64,7 @@ All notable changes to this project are documented in this file. The format is b
 - `POST /api/v1/orders/<id>/refund/` for staff, to record full or partial refunds. No money is transferred.
 - Orders contain a `history` of their status.
 - `UNPAID_ORDER_HOURS` cancels unpaid orders after some time. The default is 24, and 0 turns it off.
+  Orders from before this version and orders that staff made by hand are not canceled.
 - An `Idempotency-Key` header for new orders. A repeated request returns the first order.
 - E-mails to customers when an order is shipped or canceled, and to sellers when a product is running out
   (`LOW_STOCK_THRESHOLD`).
