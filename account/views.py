@@ -6,13 +6,16 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenBlacklistView
 from rest_framework_simplejwt.views import TokenObtainPairView as BaseTokenObtainPairView
 from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshView
 from rest_framework_simplejwt.views import TokenVerifyView as BaseTokenVerifyView
 
+from ecommerce_api.core.api_standard_response import ApiResponse
 from sms import views as sms_views
+from sms.services import OTPError, confirm_phone
 
 from .models import Address, Profile
 from .serializers import AddressSerializer, RefreshTokenSerializer, UserProfileSerializer
@@ -326,6 +329,30 @@ class ActivateView(View):
                 'token': token,
             },
         )
+
+
+class ConfirmPhoneView(APIView):
+    """Add a phone number to the current account, with a code from `/auth/request-otp/`."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_scope = 'otp_verify'
+
+    @extend_schema(
+        tags=['User Management'],
+        request=sms_views.VerifyOTPSerializer,
+        responses={
+            200: OpenApiResponse(description='The number is confirmed and can be used to sign in.'),
+            400: OpenApiResponse(description='The code is wrong, or another account uses the number.'),
+        },
+    )
+    def post(self, request):
+        serializer = sms_views.VerifyOTPSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            confirm_phone(request.user, **serializer.validated_data)
+        except OTPError as error:
+            return ApiResponse.error(message=str(error), status_code=status.HTTP_400_BAD_REQUEST)
+        return ApiResponse.success(message='The phone number is confirmed.')
 
 
 class RequestOTP(sms_views.RequestOTP):

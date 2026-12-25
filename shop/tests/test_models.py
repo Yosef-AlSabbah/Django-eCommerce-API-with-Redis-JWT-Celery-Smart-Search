@@ -71,7 +71,7 @@ class ReviewModelTest(TestCase):
             category=self.category,
             user=self.user1,
         )
-        self.order = Order.objects.create(user=self.user1)
+        self.order = Order.objects.create(user=self.user1, status=Order.Status.DELIVERED)
         OrderItem.objects.create(order=self.order, product=self.product, quantity=1)
 
     def test_review_creation(self):

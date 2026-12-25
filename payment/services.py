@@ -97,7 +97,7 @@ def confirm_payment(track_id):
         else:
             error = 'Payment verification failed.'
             payment.status = Payment.Status.FAILED
-            if order.payment_status != Order.PaymentStatus.SUCCESS:
+            if order.status == Order.Status.PENDING:
                 order.payment_status = Order.PaymentStatus.FAILED
         payment.save()
         order.save()

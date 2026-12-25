@@ -13,6 +13,9 @@ if PAYMENT_GATEWAY not in PAYMENT_GATEWAYS or SHIPPING_PROVIDER not in SHIPPING_
     raise ImproperlyConfigured('PAYMENT_GATEWAY or SHIPPING_PROVIDER is unknown, or only meant for development.')
 
 # Comma-separated "Name <address>" entries that receive error reports.
+if SMS_PROVIDER == 'sms.providers.ConsoleSmsProvider':
+    raise ImproperlyConfigured('ConsoleSmsProvider writes one-time codes to the log. It is only meant for development.')
+
 ADMINS = [parts for parts in getaddresses(env.list('ADMINS', default=[])) if parts[1]]
 
 # Turn this off only when the site is really served over plain HTTP, for example on a local machine.

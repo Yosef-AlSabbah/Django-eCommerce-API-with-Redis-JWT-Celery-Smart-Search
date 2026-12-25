@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -20,6 +21,7 @@ User = get_user_model()
 CODE_LIFETIME = timedelta(minutes=5)
 RESEND_DELAY = timedelta(minutes=1)
 MAX_CODES_PER_HOUR = 5
+MAX_CODES_PER_DAY = 10
 MAX_ATTEMPTS = 5
 
 
@@ -34,6 +36,8 @@ class CodeNotSent(OTPError):
 def clean_phone(phone):
     """Return the phone number in the form that accounts use, or raise OTPError."""
     phone = ''.join(str(phone).split())
+    if not phone.isascii():
+        raise OTPError('Please write the phone number with the digits 0 to 9.')
     try:
         User._meta.get_field('phone_number').clean(phone, None)
     except DjangoValidationError as error:
@@ -49,14 +53,32 @@ def send_code(phone):
     CodeNotSent when the provider fails.
     """
     phone = clean_phone(phone)
-    now = timezone.now()
-    codes = OTPCode.objects.filter(phone=phone)
+    # The same number can be written with and without the country code, so the limits compare the end of it.
+    ending = phone[-9:]
+    lock = f'otp-request:{ending}'
+    if not cache.add(lock, 1, timeout=60):
+        raise Throttled(wait=RESEND_DELAY.total_seconds())  # Another request is being handled right now.
+    try:
+        check_limits(ending)
+        create_code(phone)
+    finally:
+        cache.delete(lock)
 
+
+def check_limits(ending):
+    now = timezone.now()
+    codes = OTPCode.objects.filter(phone__endswith=ending)
     latest = codes.order_by('-created_at').first()
     if latest and now - latest.created_at < RESEND_DELAY:
         raise Throttled(wait=(latest.created_at + RESEND_DELAY - now).total_seconds())
-    if codes.filter(created_at__gt=now - timedelta(hours=1)).count() >= MAX_CODES_PER_HOUR:
-        raise Throttled(wait=timedelta(hours=1).total_seconds())
+    for period, limit in ((timedelta(hours=1), MAX_CODES_PER_HOUR), (timedelta(days=1), MAX_CODES_PER_DAY)):
+        if codes.filter(created_at__gt=now - period).count() >= limit:
+            raise Throttled(wait=timedelta(hours=1).total_seconds())
+
+
+def create_code(phone):
+    now = timezone.now()
+    codes = OTPCode.objects.filter(phone=phone)
 
     otp = OTPCode.objects.create(
         phone=phone, code=str(secrets.randbelow(900000) + 100000), expires_at=now + CODE_LIFETIME
@@ -70,9 +92,9 @@ def send_code(phone):
     codes.filter(created_at__lt=now - timedelta(days=1)).delete()
 
 
-def verify_code(phone, code):
+def use_code(phone, code):
     """
-    Return the user with this phone number if the code is right. A new number gets a new account.
+    Use up a code and return the phone number, or raise OTPError.
 
     A code works once, and only a few wrong guesses are allowed for each.
     """
@@ -95,8 +117,32 @@ def verify_code(phone, code):
             otp.save(update_fields=['used'])
     if error:
         raise error
+    return phone
 
-    user = User.objects.filter(phone_number=phone).first() or create_phone_user(phone)
+
+def release_unconfirmed(phone):
+    """Take the number away from an account whose user never showed that it is theirs."""
+    User.objects.filter(phone_number=phone, phone_verified=False).update(phone_number=None)
+
+
+def confirm_phone(user, phone, code):
+    """Add a phone number to an account. From then on it can be used to sign in."""
+    phone = use_code(phone, code)  # Not in the transaction below, which would undo the count of wrong guesses.
+    if User.objects.filter(phone_number=phone, phone_verified=True).exclude(pk=user.pk).exists():
+        raise OTPError('Another account uses this phone number.')
+    with transaction.atomic():
+        release_unconfirmed(phone)
+        User.objects.filter(pk=user.pk).update(phone_number=phone, phone_verified=True)
+
+
+def verify_code(phone, code):
+    """Return the user who confirmed this phone number if the code is right. A new number gets a new account."""
+    phone = use_code(phone, code)
+    user = User.objects.filter(phone_number=phone, phone_verified=True).first()
+    if user is None:
+        with transaction.atomic():
+            release_unconfirmed(phone)
+            user = create_phone_user(phone)
     if not user.is_active:
         raise OTPError('This account is not active')
     return user
@@ -107,5 +153,8 @@ def create_phone_user(phone):
     name = uuid.uuid4().hex[:16]
     # The e-mail address is required and unique. `.invalid` never receives mail (RFC 2606).
     return User.objects.create_user(
-        email=f'{name}@{User.PLACEHOLDER_EMAIL_DOMAIN}', username=f'user_{name}', phone_number=phone
+        email=f'{name}@{User.PLACEHOLDER_EMAIL_DOMAIN}',
+        username=f'user_{name}',
+        phone_number=phone,
+        phone_verified=True,
     )

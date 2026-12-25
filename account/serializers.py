@@ -18,6 +18,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, source="user.password")
     phone_number = serializers.CharField(source="user.phone_number", required=False, allow_blank=True, allow_null=True)
 
+    phone_verified = serializers.BooleanField(source="user.phone_verified", read_only=True)
+
     # Fields from the Profile model
     profile_pic = serializers.ImageField(
         required=False,
@@ -34,6 +36,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "phone_number",
+            "phone_verified",
             "profile_pic",
         ]
 
@@ -66,6 +69,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
         # Update User fields
         user = self.context["request"].user
+        if "phone_number" in user_data and user_data["phone_number"] != user.phone_number:
+            user.phone_verified = False
         for attr, value in user_data.items():
             if attr == "password":
                 user.set_password(value)

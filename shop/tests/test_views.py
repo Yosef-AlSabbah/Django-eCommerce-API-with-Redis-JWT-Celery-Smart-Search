@@ -143,7 +143,7 @@ class ReviewViewSetTest(APITestCase):
             category=self.category,
             user=self.user1,
         )
-        self.order = Order.objects.create(user=self.user1)
+        self.order = Order.objects.create(user=self.user1, status=Order.Status.DELIVERED)
         OrderItem.objects.create(order=self.order, product=self.product, quantity=1)
         self.review = Review.objects.create(product=self.product, user=self.user1, rating=5, comment='Great!')
         self.list_url = reverse('api-v1:product-reviews-list', kwargs={'product_slug': self.product.slug})

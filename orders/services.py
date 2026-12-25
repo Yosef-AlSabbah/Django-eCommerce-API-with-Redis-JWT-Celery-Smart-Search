@@ -4,8 +4,9 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -148,20 +149,33 @@ def delete_order(order):
     order.delete()
 
 
+def get_unpaid_checkouts():
+    """
+    Orders from the checkout that nobody paid. Orders without a history are left out: staff made them by hand,
+    or they are older than the history, and nobody expects that they are canceled all at once.
+    """
+    placed = OrderStatusChange.objects.filter(order=OuterRef('pk'), status=Order.Status.PENDING)
+    return Order.objects.filter(Exists(placed), status=Order.Status.PENDING)
+
+
 def cancel_unpaid_orders():
     """Cancel orders that were not paid in time, so that others can buy the items. Returns their number."""
     if not settings.UNPAID_ORDER_HOURS:
         return 0
     now = timezone.now()
-    # Somebody may be on the payment page right now.
+    deadline = now - timedelta(hours=settings.UNPAID_ORDER_HOURS)
+    # Somebody may be on the payment page right now. Starting new payments cannot keep an order forever.
     paying = Payment.objects.filter(
         order=OuterRef('pk'), status=Payment.Status.PENDING, created__gt=now - timedelta(hours=1)
     )
-    unpaid = Order.objects.filter(
-        ~Exists(paying),
-        status=Order.Status.PENDING,
-        order_date__lt=now - timedelta(hours=settings.UNPAID_ORDER_HOURS),
-    ).exclude(payment_status=Order.PaymentStatus.SUCCESS)
+    unpaid = (
+        get_unpaid_checkouts()
+        .filter(
+            ~Exists(paying) | Q(order_date__lt=deadline - timedelta(hours=2)),
+            order_date__lt=deadline,
+        )
+        .exclude(payment_status=Order.PaymentStatus.SUCCESS)
+    )
 
     canceled = 0
     for order_id in list(unpaid.values_list('pk', flat=True)):
@@ -172,6 +186,16 @@ def cancel_unpaid_orders():
                 change_status(order, Order.Status.CANCELED, note='Not paid in time')
                 canceled += 1
     return canceled
+
+
+def check_unpaid_orders(user):
+    """Unpaid orders keep items away from other customers, so nobody can have many of them."""
+    if not settings.MAX_UNPAID_ORDERS or user.is_staff:
+        return
+    # Locked, so that concurrent requests are counted one after the other.
+    get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
+    if get_unpaid_checkouts().filter(user=user).count() >= settings.MAX_UNPAID_ORDERS:
+        raise ValidationError('You have too many unpaid orders. Please pay or cancel them first.')
 
 
 def use_coupon(coupon, subtotal):
@@ -190,6 +214,7 @@ def create_order(user, cart, address, coupon=None, idempotency_key=None):
     quantities = {item['product'].pk: item['quantity'] for item in cart}
     if not quantities:
         raise ValidationError('Your cart is empty.')
+    check_unpaid_orders(user)
 
     try:
         products = take_stock(quantities)

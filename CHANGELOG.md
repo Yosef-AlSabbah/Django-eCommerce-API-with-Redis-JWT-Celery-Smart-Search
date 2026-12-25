@@ -28,6 +28,14 @@ All notable changes to this project are documented in this file. The format is b
 - WebSocket connections from unknown sites are refused.
 - Updated dependencies, several of which had known vulnerabilities.
 - CI scans the code with CodeQL, reviews new dependencies, and checks all of them with pip-audit.
+- A phone number can be used to sign in only after its owner confirmed it with a code. Accounts that were
+  created with a code are confirmed. Other users with a phone number confirm it once with
+  `POST /auth/confirm-phone/` while they are signed in. If they sign in with a code before that, they get a
+  new account.
+- Limits for one-time codes also hold for different spellings of a number and for parallel requests, and there
+  is a limit per day.
+- Customers can have 10 unpaid orders at a time (`MAX_UNPAID_ORDERS`).
+- Reviews need an order that was paid.
 
 ### Added
 
@@ -55,8 +63,8 @@ All notable changes to this project are documented in this file. The format is b
   staff at any time. The items go back into the stock and the coupon can be used again.
 - `POST /api/v1/orders/<id>/refund/` for staff, to record full or partial refunds. No money is transferred.
 - Orders contain a `history` of their status.
-- `UNPAID_ORDER_HOURS` cancels unpaid orders after some time. It is off unless you set it; `.env.example`
-  sets 24 hours.
+- `UNPAID_ORDER_HOURS` cancels unpaid orders after some time. The default is 24, and 0 turns it off.
+  Orders from before this version and orders that staff made by hand are not canceled.
 - An `Idempotency-Key` header for new orders. A repeated request returns the first order.
 - E-mails to customers when an order is shipped or canceled, and to sellers when a product is running out
   (`LOW_STOCK_THRESHOLD`).
@@ -70,6 +78,7 @@ All notable changes to this project are documented in this file. The format is b
 - `GET /api/v1/reports/sales/` for staff: revenue, orders, refunds and best sellers of a period.
 - `/health/ready/` tells whether the database and Redis can be reached.
 - `populate_shop` also creates past orders and reviews. `--no-orders` leaves them out.
+- `POST /auth/confirm-phone/`, and `phone_verified` in `/auth/me/`.
 
 ### Fixed
 
@@ -121,6 +130,8 @@ All notable changes to this project are documented in this file. The format is b
 - Filtering by part of a tag no longer lists a product more than once.
 - Long product names and category names that already exist no longer end in a server error.
 - Lists of products need the same few database queries for any number of products.
+- If an order is canceled while its shipment is created, the shipment is canceled too, or staff see a note in
+  the history of the order.
 
 ### Changed
 

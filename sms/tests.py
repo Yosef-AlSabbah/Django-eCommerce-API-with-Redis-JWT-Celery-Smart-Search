@@ -112,15 +112,68 @@ class OneTimeCodeTest(APITestCase):
             self.assertNotIn(phone.strip('+'), user.username)
 
     def test_an_existing_account_is_used(self, send_otp):
-        user = User.objects.create_user('a@example.com', 'pw', username='a', phone_number=self.phone)
+        user = User.objects.create_user(
+            'a@example.com', 'pw', username='a', phone_number=self.phone, phone_verified=True
+        )
         self.request()
         self.assertEqual(self.verify(send_otp.call_args.args[1], 'sms').status_code, 200)
         self.assertEqual(User.objects.get(), user)
 
     def test_an_inactive_account_gets_no_tokens(self, send_otp):
-        User.objects.create_user('a@example.com', 'pw', username='a', phone_number=self.phone, is_active=False)
+        User.objects.create_user(
+            'a@example.com', 'pw', username='a', phone_number=self.phone, phone_verified=True, is_active=False
+        )
         self.request()
         self.assertEqual(self.verify(send_otp.call_args.args[1]).status_code, 400)
+
+    def test_a_number_that_was_never_confirmed_does_not_sign_in_to_that_account(self, send_otp):
+        other = User.objects.create_user('a@example.com', 'pw', username='a', phone_number=self.phone, is_active=False)
+        self.request()
+        self.assertEqual(self.verify(send_otp.call_args.args[1]).status_code, 200)
+        other.refresh_from_db()
+        self.assertIsNone(other.phone_number)
+        self.assertTrue(User.objects.get(phone_number=self.phone).phone_verified)
+
+    def test_confirm_a_number(self, send_otp):
+        url = reverse('auth:confirm-phone')
+        user = User.objects.create_user('a@example.com', 'pw', username='a')
+        other = User.objects.create_user('b@example.com', 'pw', username='b', phone_number=self.phone)
+        self.assertEqual(self.client.post(url, {'phone': self.phone, 'code': '1'}).status_code, 401)
+        self.client.force_authenticate(user)
+        self.assertEqual(self.client.post(url, {'phone': self.phone}).status_code, 400)
+        self.request()
+        data = {'phone': self.phone, 'code': send_otp.call_args.args[1]}
+        self.assertEqual(self.client.post(url, {**data, 'code': '000000'}).status_code, 400)
+        self.assertEqual(OTPCode.objects.get().attempts, 1)
+        self.assertEqual(self.client.post(url, data).status_code, 200)
+        user.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((user.phone_number, user.phone_verified, other.phone_number), (self.phone, True, None))
+
+        # The number of a confirmed account cannot be taken over, and a changed number has to be confirmed again.
+        self.client.force_authenticate(other)
+        OTPCode.objects.create(phone=self.phone, code='123456', expires_at=timezone.now() + timedelta(minutes=1))
+        self.assertEqual(self.client.post(url, {'phone': self.phone, 'code': '123456'}).status_code, 400)
+        self.client.force_authenticate(user)
+        me = reverse('auth:current_user')
+        self.assertTrue(self.client.patch(me, {'phone_number': self.phone}).json()['data']['data']['phone_verified'])
+        self.assertFalse(
+            self.client.patch(me, {'phone_number': '+970599000000'}).json()['data']['data']['phone_verified']
+        )
+
+    def test_spellings_of_a_number_share_the_limits(self, send_otp):
+        self.assertEqual(self.request('+970599123456').status_code, 200)
+        self.assertEqual(self.request('0599123456').status_code, 429)
+        self.assertEqual(self.request('+97059912345\u0666').status_code, 400)
+        with patch('sms.services.cache.add', return_value=False):
+            self.assertEqual(self.request('+970599000000').status_code, 429)
+
+    def test_codes_per_day_are_limited(self, send_otp):
+        self.request()
+        code = OTPCode.objects.get()
+        OTPCode.objects.bulk_create(OTPCode(phone=code.phone, code='1', expires_at=code.expires_at) for _ in range(9))
+        self.age_codes(hours=2)
+        self.assertEqual(self.request().status_code, 429)
 
     def test_a_code_works_once(self, send_otp):
         self.request()

@@ -185,8 +185,12 @@ class Review(models.Model):
     def save(self, *args, **kwargs):
         from django.core.exceptions import ValidationError
 
-        if self._state.adding and not self.product.order_items.filter(order__user=self.user).exists():
-            raise ValidationError("You can only review products you have purchased.")
+        from orders.models import Order
+
+        if self._state.adding:
+            bought = self.product.order_items.filter(order__user=self.user, order__status__in=Order.PAID_STATUSES)
+            if not bought.exists():
+                raise ValidationError("You can only review products you have purchased.")
 
         super().save(*args, **kwargs)
 

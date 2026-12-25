@@ -36,4 +36,12 @@ def create_postex_shipment_task(order_id):
             change_status(order, Order.Status.PROCESSING, note='Shipment created')
             return
         order.save()
-    logger.error('Order %s changed while its shipment was created. Cancel the shipment if needed.', order.pk)
+        canceled = order.status == Order.Status.CANCELED
+
+    if canceled and order.shipping_tracking_code:
+        if not get_provider().cancel_shipment(order.shipping_tracking_code).get('error'):
+            order.history.create(status=order.status, note='The shipment was canceled too.')
+            return
+    # The history shows this to staff, who have to act.
+    order.history.create(status=order.status, note='A shipment was created meanwhile. Please check it.')
+    logger.error('Order %s changed while its shipment was created. Check the shipment.', order.pk)
