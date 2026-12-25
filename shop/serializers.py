@@ -4,7 +4,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from slugify import slugify
 
-from .models import Attribute, Category, Product, ProductAttribute, Review
+from .models import Attribute, Category, Product, ProductAttribute, Review, WishlistItem
 from .recommender import Recommender
 
 RECOMMENDED_PRODUCTS = 10
@@ -132,6 +132,15 @@ class ProductSerializer(serializers.ModelSerializer):
             'attributes',
             'attributes_data',
         ]
+
+
+class WishlistItemSerializer(serializers.ModelSerializer):
+    product_id = serializers.PrimaryKeyRelatedField(source='product', queryset=Product.objects.all(), write_only=True)
+    product = ProductSerializer(read_only=True)
+
+    class Meta:
+        model = WishlistItem
+        fields = ['product_id', 'product', 'created']
 
 
 class ReviewSerializer(serializers.ModelSerializer):

@@ -24,6 +24,28 @@ class Recommender:
         found = Product.objects.with_details().filter(stock__gt=0).in_bulk(suggested_ids)
         return [found[product_id] for product_id in suggested_ids if product_id in found][:max_results]
 
+    def suggest_for_user(self, user, cart_product_ids=(), max_results=10):
+        """
+        Suggest products to somebody who has bought, saved or put something in the cart, and popular
+        ones to everybody else.
+        """
+        from orders.models import Order
+
+        known = {str(product_id) for product_id in cart_product_ids}
+        if user.is_authenticated:
+            bought = Product.objects.filter(
+                order_items__order__user=user, order_items__order__status__in=Order.PAID_STATUSES
+            ).order_by('-order_items__order__order_date')
+            known.update(map(str, bought.values_list('pk', flat=True)[:50]))
+            known.update(map(str, user.wishlist.values_list('product', flat=True)[:50]))
+
+        suggested_ids = self.get_bought_together(sorted(known)) if known else []
+        found = Product.objects.with_details().filter(stock__gt=0).in_bulk(suggested_ids)
+        products = [found[product_id] for product_id in suggested_ids if product_id in found][:max_results]
+        shown = known | {str(product.pk) for product in products}
+        popular = Product.in_stock.with_details().by_popularity().exclude(pk__in=shown)
+        return [*products, *popular[: max_results - len(products)]]
+
     def get_bought_together(self, product_ids, limit=50):
         from orders.models import Order, OrderItem
 

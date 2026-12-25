@@ -1,12 +1,14 @@
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Avg, Count, OuterRef, Subquery
+from django.db.models import Avg, Count, OuterRef, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.urls import reverse
+from django.utils import timezone
 from slugify import slugify
 from taggit.managers import TaggableManager
 
@@ -60,6 +62,23 @@ class ProductQuerySet(models.QuerySet):
                 rating_count=Coalesce(Subquery(reviews.annotate(value=Count('pk')).values('value')), 0),
             )
         )
+
+    def by_popularity(self, days=30):
+        """The products that sold most in the last days, and then the newest."""
+        from orders.models import Order, OrderItem
+
+        sold = (
+            OrderItem.objects.filter(
+                product=OuterRef('pk'),
+                order__status__in=Order.PAID_STATUSES,
+                order__order_date__gt=timezone.now() - timedelta(days=days),
+            )
+            .order_by()
+            .values('product')
+            .annotate(units=Sum('quantity'))
+            .values('units')
+        )
+        return self.annotate(sold=Coalesce(Subquery(sold), 0)).order_by('-sold', '-created')
 
 
 class InStockManager(models.Manager.from_queryset(ProductQuerySet)):
@@ -173,6 +192,21 @@ class Review(models.Model):
 
     def __str__(self):
         return f"Review by {self.user} for {self.product} - {self.rating} stars"
+
+
+class WishlistItem(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='wishlist', on_delete=models.CASCADE)
+    product = models.ForeignKey(Product, related_name='+', on_delete=models.CASCADE)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created', '-pk']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'product'], name='unique_user_wishlist_product'),
+        ]
+
+    def __str__(self):
+        return f'{self.product.name} on the wishlist of {self.user}'
 
 
 class Attribute(models.Model):
