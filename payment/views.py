@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.conf import settings
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,6 +22,7 @@ from .services import PaymentError, confirm_payment, start_payment
         operation_id="payment_process",
         description="Create a payment for an order of the current user.",
         tags=["Payments"],
+        request=None,
         responses={
             201: OpenApiResponse(description="Payment URL created successfully."),
             400: OpenApiResponse(description="Already paid, canceled or out of stock, or the gateway refused."),
@@ -85,4 +88,4 @@ class DummyPaymentView(View):
     def post(self, request, track_id):
         status = 'paid' if request.POST.get('result') == 'paid' else 'declined'
         self.gateway.save(track_id, {**self.payment, 'status': status})
-        return redirect(f'{self.payment["callback_url"]}?trackId={track_id}')
+        return redirect(f'{reverse("payment:verify")}?{urlencode({"trackId": track_id})}')

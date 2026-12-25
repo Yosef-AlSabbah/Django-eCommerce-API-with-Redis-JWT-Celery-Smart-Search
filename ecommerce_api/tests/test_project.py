@@ -16,6 +16,11 @@ class LivenessTest(SimpleTestCase):
         self.assertEqual(response.json(), {'status': 'ok'})
 
 
+class ApiDescriptionTest(SimpleTestCase):
+    def test_it_is_complete(self):
+        call_command('spectacular', '--fail-on-warn', '--file', os.devnull)
+
+
 class PublicPagesTest(TestCase):
     def test_root_schema_and_documentation(self):
         for url in ('/', '/api/schema/', '/api/schema/swagger-ui/', '/api/schema/redoc/', '/sitemap.xml', '/feed/'):

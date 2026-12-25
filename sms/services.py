@@ -28,6 +28,10 @@ MAX_ATTEMPTS = 5
 class OTPError(Exception):
     """The code cannot be sent or accepted. The message is meant for the client."""
 
+    def __init__(self, message):
+        self.message = message
+        super().__init__(message)
+
 
 class CodeNotSent(OTPError):
     pass

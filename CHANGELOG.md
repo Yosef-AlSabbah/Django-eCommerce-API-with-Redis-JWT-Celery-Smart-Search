@@ -132,6 +132,7 @@ All notable changes to this project are documented in this file. The format is b
 - Lists of products need the same few database queries for any number of products.
 - If an order is canceled while its shipment is created, the shipment is canceled too, or staff see a note in
   the history of the order.
+- The API description contains no errors, and names all operations of the cart.
 
 ### Changed
 
@@ -173,7 +174,7 @@ All notable changes to this project are documented in this file. The format is b
   slightly similar name was in the results.
 - `/feed/` lists the products that sold most in the last week.
 - Django 6.0, Django REST framework 3.18 and new versions of all other dependencies. The Docker image uses
-  Python 3.14, and CI also tests Python 3.15. Django 6.0 needs Python 3.12 or newer.
+  Python 3.15, and CI tests Python 3.12 to 3.15. Django 6.0 needs Python 3.12 or newer.
 - Docker Compose uses Redis 8.12 and nginx 1.30. PostgreSQL stays at 17, because a newer major version
   cannot open an existing database without a migration.
 
