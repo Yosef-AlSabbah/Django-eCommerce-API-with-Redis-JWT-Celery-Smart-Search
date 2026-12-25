@@ -209,18 +209,21 @@ class CouponAdministrationTest(APITestCase):
         self.assertEqual(self.client.patch(url, {'discount': 15}).status_code, 403)
 
 
+def run_together(function, arguments):
+    """Call the function with every argument at the same time, and return the results."""
+
+    def run(argument):
+        try:
+            return function(argument)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(len(arguments)) as pool:
+        return list(pool.map(run, arguments))
+
+
 @skipUnlessDBFeature('has_select_for_update')
 class ConcurrentCheckoutTest(TransactionTestCase):
-    def run_together(self, function, arguments):
-        def run(argument):
-            try:
-                return function(argument)
-            finally:
-                connection.close()
-
-        with ThreadPoolExecutor(len(arguments)) as pool:
-            return list(pool.map(run, arguments))
-
     def test_the_last_unit_is_sold_once(self):
         create_shop(self, stock=1)
         coupon = create_coupon(max_usage=1)
@@ -233,7 +236,7 @@ class ConcurrentCheckoutTest(TransactionTestCase):
             client.post(url, {'quantity': 1})
             clients.append((client, create_address(user)))
 
-        statuses = self.run_together(
+        statuses = run_together(
             lambda item: (
                 item[0].post(reverse('api-v1:order-list'), {'address_id': item[1].pk, 'coupon_code': 'TEN'}).status_code
             ),
@@ -253,7 +256,7 @@ class ConcurrentCheckoutTest(TransactionTestCase):
         unreserved = Order.objects.create(user=self.user, total_payable=100)
         OrderItem.objects.create(order=unreserved, product=self.product)
         Payment.objects.create(order=unreserved, gateway='zibal', track_id='1', amount=100)
-        statuses = self.run_together(
+        statuses = run_together(
             lambda _: APIClient().get(reverse('payment:verify'), {'trackId': '1'}).status_code, range(4)
         )
         self.assertEqual(statuses, [200] * 4)

@@ -4,8 +4,8 @@ import logging
 
 from django.db import transaction
 
-from orders.models import Order
-from orders.services import InsufficientStock, reserve_stock
+from orders.models import Order, OrderStatusChange
+from orders.services import InsufficientStock, change_status, reserve_stock
 from shipping.tasks import create_postex_shipment_task
 
 from .gateways import ZibalGateway
@@ -72,8 +72,8 @@ def confirm_payment(track_id):
         raise PaymentError('Order not found.', status_code=404)
     if payment.status == Payment.Status.PAID:
         return payment
-    if payment.status == Payment.Status.REVIEW:
-        raise PaymentError(payment.note)
+    if payment.status in (Payment.Status.REVIEW, Payment.Status.REFUNDED):
+        raise PaymentError(payment.note or 'This payment was refunded.')
 
     # Not inside the transaction: a slow gateway must not keep rows locked.
     response = ZibalGateway().verify_payment(track_id)
@@ -86,8 +86,8 @@ def confirm_payment(track_id):
         # The order first and then the payment, everywhere.
         order = Order.objects.select_for_update().get(pk=payment.order_id)
         payment = Payment.objects.select_for_update().get(pk=payment.pk)
-        if payment.status == Payment.Status.PAID:
-            return payment
+        if payment.status not in (Payment.Status.PENDING, Payment.Status.FAILED):
+            return payment  # Somebody else was faster.
         if paid:
             error = complete_order(order, payment, response)
         else:
@@ -133,6 +133,45 @@ def complete_order(order, payment, response):
     payment.status = Payment.Status.PAID
     order.payment_status = Order.PaymentStatus.SUCCESS
     order.payment_ref_id = payment.ref_id
-    order.status = Order.Status.PAID
+    change_status(order, Order.Status.PAID)
     transaction.on_commit(lambda: create_postex_shipment_task.delay(order.pk), robust=True)
     return None
+
+
+@transaction.atomic
+def record_refund(order_id, amount=None, payment_id=None, user=None, note=''):
+    """
+    Record money that was sent back. The transfer itself is made at the gateway or the bank.
+
+    Without an amount, it is everything that is left of the payment. Without a payment, it is the only
+    one of the order that received money.
+    """
+    order = Order.objects.select_for_update().get(pk=order_id)
+    received = order.payments.select_for_update().filter(status__in=(Payment.Status.PAID, Payment.Status.REVIEW))
+    if payment_id is not None:
+        received = received.filter(pk=payment_id)
+    payments = list(received)
+    if not payments:
+        raise PaymentError('There is no payment to refund.')
+    if len(payments) > 1:
+        raise PaymentError('This order has several payments. Say which one with "payment_id".')
+
+    payment = payments[0]
+    left = payment.amount - payment.refunded_amount
+    amount = left if amount is None else amount
+    if amount > left:
+        raise PaymentError(f'Only {left} of this payment is left.')
+
+    payment.refunded_amount += amount
+    if payment.refunded_amount == payment.amount:
+        payment.status = Payment.Status.REFUNDED
+    payment.save()
+    others = order.payments.filter(status__in=(Payment.Status.PAID, Payment.Status.REVIEW)).exclude(pk=payment.pk)
+    if payment.status == Payment.Status.REFUNDED and not others.exists():
+        order.payment_status = Order.PaymentStatus.REFUNDED
+        order.save()
+    text = f'Refunded {amount} {order.currency}'
+    OrderStatusChange.objects.create(
+        order=order, status=order.status, user=user, note=f'{text}: {note}'[:255] if note else text
+    )
+    return payment

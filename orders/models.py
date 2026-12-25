@@ -29,6 +29,7 @@ class Order(models.Model):
         PENDING = 'pending', 'Pending'
         SUCCESS = 'success', 'Success'
         FAILED = 'failed', 'Failed'
+        REFUNDED = 'refunded', 'Refunded'
 
     # The customer paid, and the order was not canceled.
     PAID_STATUSES = (Status.PAID, Status.PROCESSING, Status.SHIPPED, Status.DELIVERED)
@@ -65,6 +66,14 @@ class Order(models.Model):
         default=False, editable=False, help_text="Whether the items were already taken from the stock."
     )
 
+    idempotency_key = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True,
+        editable=False,
+        help_text='Sent by the client. A repeated request with the same key returns this order.',
+    )
+
     class Meta:
         verbose_name = "Order"
         verbose_name_plural = "Orders"
@@ -73,6 +82,9 @@ class Order(models.Model):
             models.Index(fields=['-order_date']),
         ]
         ordering = ["-order_date"]
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'idempotency_key'], name='unique_user_idempotency_key'),
+        ]
 
     def save(self, *args, **kwargs):
         if self.address and not self.shipping_address:
@@ -125,6 +137,30 @@ class Order(models.Model):
 
     def __str__(self):
         return f"Order: {self.order_id} by {self.user.username if self.user else 'Deleted User'}"
+
+
+class OrderStatusChange(models.Model):
+    """One step in the history of an order."""
+
+    order = models.ForeignKey(Order, related_name='history', on_delete=models.CASCADE)
+    status = models.CharField(max_length=20, choices=Order.Status.choices)
+    note = models.CharField(max_length=255, blank=True)
+    user = models.ForeignKey(
+        User,
+        related_name='+',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text='Who made the change. Empty for changes made by the system.',
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Order status change'
+        ordering = ['created', 'pk']
+
+    def __str__(self):
+        return f'{self.order_id}: {self.get_status_display()}'
 
 
 class OrderItem(models.Model):

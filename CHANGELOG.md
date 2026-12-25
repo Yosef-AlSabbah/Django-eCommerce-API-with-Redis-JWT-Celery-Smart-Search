@@ -49,6 +49,15 @@ All notable changes to this project are documented in this file. The format is b
   `NUM_PROXIES` settings.
 - Filters `category` and `tag` for products. The API documentation already listed them.
 - Attributes and reviews in the admin site.
+- `POST /api/v1/orders/<id>/cancel/`. Customers can cancel until their order is prepared for shipping, and
+  staff at any time. The items go back into the stock and the coupon can be used again.
+- `POST /api/v1/orders/<id>/refund/` for staff, to record full or partial refunds. No money is transferred.
+- Orders contain a `history` of their status.
+- `UNPAID_ORDER_HOURS` cancels unpaid orders after some time. It is off unless you set it; `.env.example`
+  sets 24 hours.
+- An `Idempotency-Key` header for new orders. A repeated request returns the first order.
+- E-mails to customers when an order is shipped or canceled, and to sellers when a product is running out
+  (`LOW_STOCK_THRESHOLD`).
 
 ### Fixed
 
@@ -132,6 +141,10 @@ All notable changes to this project are documented in this file. The format is b
 - Staff need the permissions of Django to change users in the admin site.
 - Responses with status 204 and 205 have no body.
 - Pages of single products no longer send a `Cache-Control` header that made browsers keep them for an hour.
+- A canceled order cannot be opened again, because its stock may already be sold.
+- Orders with received payments cannot be deleted, and orders can no longer be deleted in the admin site.
+  Cancel them instead.
+- `payment_status` can also be "Refunded".
 
 ### Removed
 

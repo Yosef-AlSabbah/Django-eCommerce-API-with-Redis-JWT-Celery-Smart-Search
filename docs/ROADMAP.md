@@ -18,8 +18,8 @@ first so that we can agree on the approach.
 
 ## Orders and payments
 
-- Order status history, cancellation and refunds
-- Stock reservations that expire, and low-stock alerts
+- Refunds that are transferred by the payment provider
+- Canceling the shipment at the provider together with the order
 - More payment and shipping providers
 
 ## Chat

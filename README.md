@@ -35,7 +35,8 @@ command, and needs no paid service to try out.
 
 - Cart for guests and signed-in users
 - Percentage coupons with a validity period, usage limit and minimum purchase
-- Orders with stock checks, discount, tax and shipping cost
+- Orders with stock checks, discount, tax and shipping cost, safe to repeat after a lost connection
+- Status history, cancellation and refund records. Unpaid orders can expire, and sellers hear about low stock
 - Payments with [Zibal](https://zibal.ir) and shipments with [Postex](https://postex.ir)
 
 **Accounts and messages**
@@ -94,7 +95,7 @@ every endpoint and field. The main ones are:
 | Cart | `/api/v1/cart/`, `/api/v1/cart/add/<id>/`, `/api/v1/cart/remove/<id>/`, `/api/v1/cart/clear/` |
 | Coupons | `/api/v1/coupon/`, `/api/v1/coupon/apply-coupon/` |
 | Addresses | `/api/v1/addresses/` |
-| Orders | `/api/v1/orders/` |
+| Orders | `/api/v1/orders/`, `/api/v1/orders/<id>/cancel/`, `/api/v1/orders/<id>/refund/` |
 | Payments | `/payment/process/<order_id>/`, `/payment/verify/` |
 | Shipping | `/shipping/cities/`, `/shipping/calculate-cost/` |
 | Chat | `/api/v1/chat/<product_id>/` |
@@ -156,8 +157,11 @@ curl http://localhost/api/v1/addresses/ -H "Authorization: Bearer <access token>
 
 curl -c cookies.txt -b cookies.txt http://localhost/api/v1/orders/ \
   -H "Authorization: Bearer <access token>" \
+  -H "Idempotency-Key: $(uuidgen)" \
   -H "Content-Type: application/json" -d '{"address_id": 1}'
 ```
+
+If the answer gets lost, send the request again with the same key. You get the same order, not a second one.
 
 Chat over a WebSocket, signed in with the same token:
 
@@ -190,6 +194,7 @@ all of them. The ones that matter first:
 | `EMAIL_URL`, `DEFAULT_FROM_EMAIL` | How e-mail is sent, and from whom |
 | `USE_HTTPS`, `BEHIND_PROXY` | HTTPS behaviour in production |
 | `TAX_RATE`, `SHIPPING_FLAT_RATE` | Tax as a fraction of the subtotal, and shipping cost without a quote |
+| `UNPAID_ORDER_HOURS`, `LOW_STOCK_THRESHOLD` | When unpaid orders are canceled, and when sellers are warned |
 | `ZIBAL_MERCHANT_ID` | Payments with Zibal |
 | `POSTEX_API_KEY` | Shipments with Postex |
 | `SMS_IR_API_KEY`, `SMS_IR_OTP_TEMPLATE_ID` | One-time codes with SMS.ir. In development they are printed to the log without a key |
