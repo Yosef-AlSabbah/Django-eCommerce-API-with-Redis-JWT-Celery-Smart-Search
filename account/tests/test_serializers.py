@@ -21,6 +21,7 @@ class UserProfileSerializerTest(TestCase):
             'last_name': 'Name',
             'phone_number': '+989123456789',
             'password': 'newpassword123',
+            'current_password': 'password123',
         }
 
     def test_user_profile_serializer_valid_data(self):

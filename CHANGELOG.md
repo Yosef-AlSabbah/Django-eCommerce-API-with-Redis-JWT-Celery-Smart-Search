@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Security
+
+- `/auth/me/` needs `current_password` to change the password, like `/auth/set-password/`. Clients that change
+  the password there have to send it. Accounts without a password can still set one.
+
 ## [2.0.0] - 2026-12-25
 
 ### Security
