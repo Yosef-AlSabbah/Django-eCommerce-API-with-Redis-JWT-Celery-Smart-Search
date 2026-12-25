@@ -19,3 +19,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # A new major version cannot open an existing database. See docs/OPERATIONS.md before you update by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

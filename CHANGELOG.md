@@ -36,6 +36,8 @@ All notable changes to this project are documented in this file. The format is b
   is a limit per day.
 - Customers can have 10 unpaid orders at a time (`MAX_UNPAID_ORDERS`).
 - Reviews need an order that was paid.
+- `/auth/me/` needs `current_password` to change the password, like `/auth/set-password/`. Clients that change
+  the password there have to send it. Accounts without a password can still set one.
 
 ### Added
 

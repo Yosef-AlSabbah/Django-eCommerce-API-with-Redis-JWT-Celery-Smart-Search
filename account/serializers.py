@@ -16,6 +16,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source="user.email", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
     password = serializers.CharField(write_only=True, required=True, source="user.password")
+    current_password = serializers.CharField(
+        write_only=True, required=False, help_text="Needed to change the password."
+    )
     phone_number = serializers.CharField(source="user.phone_number", required=False, allow_blank=True, allow_null=True)
 
     phone_verified = serializers.BooleanField(source="user.phone_verified", read_only=True)
@@ -33,6 +36,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "password",
+            "current_password",
             "first_name",
             "last_name",
             "phone_number",
@@ -61,6 +65,19 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def validate_password(self, value):
         validate_password(value, self.context["request"].user)
         return value
+
+    def validate(self, data):
+        """A new password needs the current one, so that a stolen session is not enough to take over an account."""
+        current = data.pop("current_password", None)
+        user = self.context["request"].user
+        password = data.get("user", {}).get("password")
+        # Accounts that were created with a one-time code or with Google have no password yet.
+        if password and user.has_usable_password() and not user.check_password(password):
+            if current is None:
+                raise serializers.ValidationError({"current_password": "Please enter your current password."})
+            if not user.check_password(current):
+                raise serializers.ValidationError({"current_password": "The current password is wrong."})
+        return data
 
     def update(self, instance, validated_data):
         """Update the user's profile and associated user fields."""

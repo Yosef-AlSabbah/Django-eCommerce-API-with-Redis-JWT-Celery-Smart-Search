@@ -84,12 +84,47 @@ class ProfileTest(AccessTestCase):
         self.assertFalse(UserAccount.objects.filter(username='one').exists())
 
 
+class ChangePasswordTest(AccessTestCase):
+    new = 'An0ther-Pass'
+
+    def change(self, **data):
+        response = self.client.patch(self.me, data)
+        self.user.refresh_from_db()
+        return response
+
+    def test_the_current_password_is_needed(self):
+        self.sign_in(self.user)
+        for data in ({}, {'current_password': 'wrong'}, {'current_password': self.new}):
+            response = self.change(password=self.new, first_name='X', **data)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('current_password', response.data['errors'])
+            self.assertTrue(self.user.check_password(PASSWORD))
+            self.assertNotEqual(self.user.first_name, 'X')
+        response = self.change(password=self.new, current_password=PASSWORD)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('password', response.content.decode().replace('An0ther', ''))
+        self.assertTrue(self.user.check_password(self.new))
+
+    def test_other_changes_do_not_need_it(self):
+        self.sign_in(self.user)
+        self.assertEqual(self.change(first_name='X').status_code, 200)
+        # PUT always contains a password. The one that is already set counts as proof.
+        self.assertEqual(self.client.put(self.me, {'first_name': 'Y', 'password': PASSWORD}).status_code, 200)
+
+    def test_an_account_without_a_password_can_get_one(self):
+        self.user.set_unusable_password()
+        self.user.save()
+        self.sign_in(self.user)
+        self.assertEqual(self.change(password=self.new).status_code, 200)
+        self.assertTrue(self.user.check_password(self.new))
+
+
 class TokenTest(AccessTestCase):
     def test_a_new_password_ends_all_sessions(self):
         refresh = self.sign_in(self.user)
         self.assertEqual(self.client.get(self.me).status_code, 200)
 
-        self.client.patch(self.me, {'password': 'An0ther-Pass'})
+        self.client.patch(self.me, {'password': 'An0ther-Pass', 'current_password': PASSWORD})
 
         self.assertEqual(self.client.get(self.me).status_code, 401)
         self.client.credentials()

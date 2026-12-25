@@ -22,7 +22,12 @@ class UserViewSetTests(APITestCase):
 
     def test_update_user_profile(self):
         url = reverse('auth:current_user')
-        data = {'first_name': 'Updated', 'last_name': 'User', 'password': 'NewS@mpleP@ss123'}
+        data = {
+            'first_name': 'Updated',
+            'last_name': 'User',
+            'password': 'NewS@mpleP@ss123',
+            'current_password': 'S@mpleP@ss123',
+        }
         response = self.client.put(url, data)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
