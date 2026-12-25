@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import Profile, UserAccount
+from .models import Address, Profile, UserAccount
 
 
 # Extend the base UserAdmin to customize for UserAccount
@@ -105,3 +105,10 @@ class ProfileAdmin(admin.ModelAdmin):
         if obj is not None:
             return False  # Disable editing of existing profiles
         return True
+
+
+@admin.register(Address)
+class AddressAdmin(admin.ModelAdmin):
+    list_display = ('id', 'user', 'city', 'province', 'receiver_name')
+    search_fields = ('user__username', 'user__email', 'city', 'receiver_name', 'postal_code')
+    autocomplete_fields = ('user',)

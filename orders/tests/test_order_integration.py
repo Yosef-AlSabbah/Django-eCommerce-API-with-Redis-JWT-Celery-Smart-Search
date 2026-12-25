@@ -94,7 +94,8 @@ class OrderIntegrationTest(APITestCase):
         # 3. Create order
         create_order_url = reverse('api-v1:order-list')
         order_data = {'address_id': self.address.id}
-        response = self.client.post(create_order_url, order_data, format='json')
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(create_order_url, order_data, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         # 4. Verify the order

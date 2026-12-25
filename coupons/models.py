@@ -41,6 +41,16 @@ class Coupon(models.Model):
     def is_valid(self):
         return self.active and self.valid_from <= now() <= self.valid_to
 
+    def get_error(self, amount):
+        """Return why this coupon cannot be used for a purchase of `amount`, or None if it can."""
+        if not self.is_valid():
+            return 'Coupon is not valid at this time.'
+        if self.usage_count >= self.max_usage:
+            return 'This coupon has reached its usage limit.'
+        if amount < self.min_purchase_amount:
+            return f'A minimum purchase of {self.min_purchase_amount} is required to use this coupon.'
+        return None
+
     def increment_usage_count(self):
         """
         Atomically increments the usage count of the coupon.

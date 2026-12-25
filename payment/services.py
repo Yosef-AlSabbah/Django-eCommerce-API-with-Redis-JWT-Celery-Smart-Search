@@ -1,0 +1,138 @@
+"""Starting and confirming payments."""
+
+import logging
+
+from django.db import transaction
+
+from orders.models import Order
+from orders.services import InsufficientStock, reserve_stock
+from shipping.tasks import create_postex_shipment_task
+
+from .gateways import ZibalGateway
+from .models import Payment
+
+logger = logging.getLogger(__name__)
+
+PAYMENT_PAGE = 'https://gateway.zibal.ir/start/{track_id}'
+
+# Result codes of Zibal
+SUCCESS = 100
+ALREADY_VERIFIED = 201
+
+
+class PaymentError(Exception):
+    """A payment could not be started or confirmed. The message is meant for the customer."""
+
+    def __init__(self, message, status_code=400):
+        self.message = message
+        self.status_code = status_code
+        super().__init__(message)
+
+
+def to_rial(amount):
+    """Prices are in Toman and Zibal expects Rial."""
+    return int(amount * 10)
+
+
+def start_payment(order, callback_url):
+    """Ask the gateway for a payment and return the address of its payment page."""
+    if order.payment_status == Order.PaymentStatus.SUCCESS:
+        raise PaymentError('This order has already been paid.')
+    if order.status != Order.Status.PENDING:
+        raise PaymentError('This order cannot be paid.')
+    if not order.stock_reserved:
+        for item in order.items.select_related('product'):
+            if item.product is None or item.product.stock < item.quantity:
+                raise PaymentError(f'Insufficient stock for product: {item.product_name}')
+
+    response = ZibalGateway().create_payment_request(
+        amount=to_rial(order.total_payable), order_id=order.order_id, callback_url=callback_url
+    )
+    track_id = response.get('trackId')
+    if response.get('result') != SUCCESS or not track_id:
+        raise PaymentError('Failed to create payment request.')
+
+    with transaction.atomic():
+        Payment.objects.create(order=order, gateway='zibal', track_id=str(track_id), amount=order.total_payable)
+        order.payment_gateway = 'zibal'
+        order.payment_track_id = str(track_id)
+        order.save(update_fields=['payment_gateway', 'payment_track_id', 'updated'])
+    return PAYMENT_PAGE.format(track_id=track_id)
+
+
+def confirm_payment(track_id):
+    """
+    Ask the gateway for the result of a payment and complete the order.
+
+    The gateway sends the customer here, so this can happen twice, at the same time, or for something
+    that was never paid. Only the gateway's answer counts, and only the first confirmation has an effect.
+    """
+    payment = Payment.objects.filter(track_id=track_id).select_related('order').first()
+    if payment is None:
+        raise PaymentError('Order not found.', status_code=404)
+    if payment.status == Payment.Status.PAID:
+        return payment
+    if payment.status == Payment.Status.REVIEW:
+        raise PaymentError(payment.note)
+
+    # Not inside the transaction: a slow gateway must not keep rows locked.
+    response = ZibalGateway().verify_payment(track_id)
+    if response.get('error'):
+        # Unknown result. Leave everything as it is, so that the customer can try again.
+        raise PaymentError('The payment could not be checked. Please try again.', status_code=503)
+    paid = response.get('result') in (SUCCESS, ALREADY_VERIFIED)
+
+    with transaction.atomic():
+        # The order first and then the payment, everywhere.
+        order = Order.objects.select_for_update().get(pk=payment.order_id)
+        payment = Payment.objects.select_for_update().get(pk=payment.pk)
+        if payment.status == Payment.Status.PAID:
+            return payment
+        if paid:
+            error = complete_order(order, payment, response)
+        else:
+            error = 'Payment verification failed.'
+            payment.status = Payment.Status.FAILED
+            if order.payment_status != Order.PaymentStatus.SUCCESS:
+                order.payment_status = Order.PaymentStatus.FAILED
+        payment.save()
+        order.save()
+
+    # Raised after the transaction, so that the new status is saved.
+    if error:
+        raise PaymentError(error)
+    return payment
+
+
+def complete_order(order, payment, response):
+    """
+    Use a received payment for its order. Returns None, or the reason why the payment needs a review.
+    """
+    payment.ref_id = str(response.get('refNumber') or '')
+    error = None
+    amount = response.get('amount')
+    if order.payment_status == Order.PaymentStatus.SUCCESS:
+        error = 'This order was already paid with another payment. We will contact you about a refund.'
+    elif order.status != Order.Status.PENDING:
+        error = 'This order can no longer be paid. We will contact you about a refund.'
+    elif payment.amount != order.total_payable or (amount is not None and int(amount) != to_rial(payment.amount)):
+        error = 'The paid amount does not match the order. We will contact you.'
+    else:
+        try:
+            reserve_stock(order)
+        except InsufficientStock as stock_error:
+            error = f'Insufficient stock for product: {stock_error.product_name}. We will contact you about a refund.'
+            order.payment_status = Order.PaymentStatus.FAILED
+
+    if error:
+        payment.status = Payment.Status.REVIEW
+        payment.note = error
+        logger.error('Payment %s of order %s needs a review: %s', payment.pk, order.pk, error)
+        return error
+
+    payment.status = Payment.Status.PAID
+    order.payment_status = Order.PaymentStatus.SUCCESS
+    order.payment_ref_id = payment.ref_id
+    order.status = Order.Status.PAID
+    transaction.on_commit(lambda: create_postex_shipment_task.delay(order.pk), robust=True)
+    return None

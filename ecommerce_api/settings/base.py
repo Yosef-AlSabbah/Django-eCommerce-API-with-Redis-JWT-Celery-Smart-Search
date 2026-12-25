@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from email.utils import getaddresses  # noqa: F401 (used by prod.py)
 from pathlib import Path
 
@@ -255,6 +256,8 @@ SPECTACULAR_SETTINGS = {
         {"name": "Categories", "description": "Endpoints for managing product categories."},
         {"name": "Chat", "description": "Endpoints for real-time communication and chat functionality."},
         {"name": "Cart", "description": "Endpoints for managing the shopping cart."},
+        {"name": "Addresses", "description": "Delivery addresses of the current user."},
+        {"name": "Shipping", "description": "Cities and shipping costs."},
         {"name": "Reviews", "description": "Endpoints for managing product reviews."},
     ],
     # Authentication configuration
@@ -294,6 +297,10 @@ INTERNAL_IPS = [
 
 CART_SESSION_ID = 'cart'
 
+# Shipping cost of a new order, until a quote replaces it, and tax as a fraction of the subtotal
+SHIPPING_FLAT_RATE = env('SHIPPING_FLAT_RATE', cast=Decimal, default=Decimal('15.00'))
+TAX_RATE = env('TAX_RATE', cast=Decimal, default=Decimal('0.09'))
+
 #      ╭──────────────────────────────────────────────────────────╮
 #      │                   Email Configuration                    │
 #      ╰──────────────────────────────────────────────────────────╯
@@ -320,6 +327,8 @@ POSTEX_SENDER_NAME = env('POSTEX_SENDER_NAME', default='Your Company Name')
 POSTEX_SENDER_PHONE = env('POSTEX_SENDER_PHONE', default='Your Company Phone')
 POSTEX_SENDER_ADDRESS = env('POSTEX_SENDER_ADDRESS', default='Your Company Address')
 POSTEX_SENDER_POSTAL_CODE = env('POSTEX_SENDER_POSTAL_CODE', default='Your Company Postal Code')
+# Used for products without a "Weight" attribute. The unit is the one that Postex expects.
+DEFAULT_PRODUCT_WEIGHT = env('DEFAULT_PRODUCT_WEIGHT', cast=Decimal, default=Decimal(0))
 POSTEX_FROM_CITY_CODE = env.int('POSTEX_FROM_CITY_CODE', default=1)
 POSTEX_SERVICE_TYPE = env('POSTEX_SERVICE_TYPE', default='standard')
 

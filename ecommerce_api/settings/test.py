@@ -37,3 +37,8 @@ CELERY_TASK_ALWAYS_EAGER = True
 
 # Hashing is slow on purpose. Tests do not need that.
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
+# Not real. conftest.py stops every request to another machine.
+ZIBAL_MERCHANT_ID = 'test-merchant'
+POSTEX_API_KEY = 'test-key'
+SMS_IR_API_KEY = 'test-key'

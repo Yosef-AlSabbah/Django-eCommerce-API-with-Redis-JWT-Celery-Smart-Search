@@ -1,49 +1,99 @@
-from django.shortcuts import get_object_or_404
-from rest_framework import status
+from decimal import Decimal, InvalidOperation
+
+from django.core.cache import cache
+from django.db import transaction
+from django.http import Http404
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
 
 from ecommerce_api.core.api_standard_response import ApiResponse
 from orders.models import Order
+from payment.models import Payment
 
 from .providers import PostexShippingProvider
 
+CITIES_CACHE_KEY = 'shipping:postex:cities'
+CITIES_CACHE_TIMEOUT = 60 * 60 * 24
+
 
 class CityListAPIView(APIView):
-    def get(self, request, *args, **kwargs):
-        provider = PostexShippingProvider()
-        response = provider.get_cities()
+    permission_classes = [AllowAny]
 
-        if response.get('error'):
-            return ApiResponse.error(
-                message='Failed to get city list', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-        return ApiResponse.success(data=response, status_code=status.HTTP_200_OK)
+    @extend_schema(
+        operation_id='shipping_cities',
+        description='The cities that the shipping provider delivers to, with their codes. Cached for a day.',
+        tags=['Shipping'],
+        responses={200: OpenApiResponse(description='The answer of the shipping provider.')},
+    )
+    def get(self, request):
+        cities = cache.get(CITIES_CACHE_KEY)
+        if cities is None:
+            cities = PostexShippingProvider().get_cities()
+            if cities.get('error'):
+                return ApiResponse.error(
+                    message='Failed to get city list', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+            cache.set(CITIES_CACHE_KEY, cities, CITIES_CACHE_TIMEOUT)
+        return ApiResponse.success(data=cities)
 
 
 class CalculateShippingCostAPIView(APIView):
-    def post(self, request, *args, **kwargs):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id='shipping_calculate_cost',
+        description='Get a quote for an unpaid order of the current user, and use it as its shipping cost.',
+        tags=['Shipping'],
+        request=inline_serializer('ShippingCostRequest', {'order_id': serializers.UUIDField()}),
+        responses={
+            200: OpenApiResponse(description='The new shipping cost.'),
+            400: OpenApiResponse(description='No order id, no address, or the order can no longer be changed.'),
+            404: OpenApiResponse(description='The user has no such order.'),
+        },
+    )
+    def post(self, request):
         order_id = request.data.get('order_id')
         if not order_id:
             return ApiResponse.error(message='Order ID is required', status_code=status.HTTP_400_BAD_REQUEST)
+        order = self.get_order(order_id)
+        error = self.get_error(order)
+        if error:
+            return ApiResponse.error(message=error, status_code=status.HTTP_400_BAD_REQUEST)
 
-        order = get_object_or_404(Order, order_id=order_id)
-
-        if not order.address:
-            return ApiResponse.error(message='Order address is not set', status_code=status.HTTP_400_BAD_REQUEST)
-
-        provider = PostexShippingProvider()
-        response = provider.get_shipping_quote(order)
-
-        if response.get('error') or not response.get('data'):
+        response = PostexShippingProvider().get_shipping_quote(order)
+        try:
+            # Assuming the first quote is the desired one
+            quote = response['data'][0]['price']
+            shipping_cost = Decimal(str(quote))
+        except (KeyError, IndexError, TypeError, InvalidOperation):
             return ApiResponse.error(
                 message='Failed to get shipping cost', status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-        # Assuming the first quote is the desired one
-        shipping_cost = response['data'][0].get('price', 0)
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=order.pk)
+            error = self.get_error(order)  # It may have been paid while we waited for the quote.
+            if error:
+                return ApiResponse.error(message=error, status_code=status.HTTP_400_BAD_REQUEST)
+            order.shipping_cost = shipping_cost
+            order.calculate_total_payable()
+            order.save()
+        return ApiResponse.success(data={'shipping_cost': quote})
 
-        order.shipping_cost = shipping_cost
-        order.save()
+    def get_order(self, order_id):
+        orders = Order.objects.all() if self.request.user.is_staff else self.request.user.orders
+        try:
+            return orders.get(order_id=serializers.UUIDField().run_validation(order_id))
+        except (Order.DoesNotExist, serializers.ValidationError) as error:
+            raise Http404 from error
 
-        return ApiResponse.success(data={'shipping_cost': shipping_cost}, status_code=status.HTTP_200_OK)
+    @staticmethod
+    def get_error(order):
+        if not order.shipping_address:
+            return 'Order address is not set'
+        started = order.payments.exclude(status=Payment.Status.FAILED).exists()
+        if order.status != Order.Status.PENDING or started:
+            return 'The shipping cost can no longer be changed'
+        return None

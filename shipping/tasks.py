@@ -1,24 +1,31 @@
+import logging
+
 from celery import shared_task
 
 from orders.models import Order
 
 from .providers import PostexShippingProvider
 
+logger = logging.getLogger(__name__)
+
 
 @shared_task
 def create_postex_shipment_task(order_id):
-    try:
-        order = Order.objects.get(order_id=order_id)
-        shipping_provider = PostexShippingProvider()
-        shipping_response = shipping_provider.create_shipment(order)
-        if not shipping_response.get('error') and shipping_response.get('data'):
-            # The bulk endpoint returns a list of parcels, we are sending one
-            shipment_data = shipping_response['data'][0]
-            order.shipping_provider = 'postex'
-            order.shipping_tracking_code = shipment_data.get('tracking_code')
-            order.postex_shipment_id = shipment_data.get('id')
-            order.status = Order.Status.PROCESSING
-            order.save()
-    except Order.DoesNotExist:
-        # Handle order not found
-        pass
+    order = Order.objects.filter(order_id=order_id).first()
+    if order is None or not order.shipping_address:
+        logger.warning('No shipment for order %s: it does not exist or has no address', order_id)
+        return
+    if order.status != Order.Status.PAID or order.postex_shipment_id:
+        return  # Not paid, or this task ran before.
+
+    response = PostexShippingProvider().create_shipment(order)
+    # The bulk endpoint returns a list of parcels, and we send one.
+    if response.get('error') or not response.get('data'):
+        return
+    shipment = response['data'][0]
+    Order.objects.filter(pk=order.pk, status=Order.Status.PAID).update(
+        shipping_provider='postex',
+        shipping_tracking_code=shipment.get('tracking_code') or '',
+        postex_shipment_id=str(shipment.get('id') or ''),
+        status=Order.Status.PROCESSING,
+    )

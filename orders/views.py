@@ -5,8 +5,7 @@ from rest_framework.response import Response
 
 from .models import Order
 from .permissions import IsAdminOrOwner
-from .serializers import OrderCreateSerializer, OrderSerializer
-from .tasks import send_order_confirmation_email
+from .serializers import OrderCreateSerializer, OrderSerializer, OrderUpdateSerializer
 
 
 @extend_schema_view(
@@ -49,7 +48,7 @@ class OrderViewSet(viewsets.ModelViewSet):
     - Staff users have full CRUD permissions.
     """
 
-    queryset = Order.objects.prefetch_related('items__product', 'user', 'address', 'coupon')
+    queryset = Order.objects.select_related('user', 'address', 'coupon').prefetch_related('items__product')
 
     def get_serializer_class(self):
         """
@@ -57,6 +56,8 @@ class OrderViewSet(viewsets.ModelViewSet):
         """
         if self.action == 'create':
             return OrderCreateSerializer
+        if self.action in ['update', 'partial_update']:
+            return OrderUpdateSerializer
         return OrderSerializer
 
     def get_permissions(self):
@@ -90,7 +91,5 @@ class OrderViewSet(viewsets.ModelViewSet):
         order = serializer.save()
         # After saving, serialize the created order object for the response
         response_serializer = OrderSerializer(order, context={'request': request})
-        # Optionally, trigger post-creation tasks
-        send_order_confirmation_email.delay(order.order_id)
         headers = self.get_success_headers(response_serializer.data)
         return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
