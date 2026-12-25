@@ -21,10 +21,6 @@ class PaymentViewsTest(APITestCase):
             user=self.user,
             stock=10,
             price=100,
-            weight=1,
-            length=1,
-            width=1,
-            height=1
         )
         self.order = Order.objects.create(user=self.user, total_payable=100)
         self.order_item = OrderItem.objects.create(order=self.order, product=self.product, quantity=1)
