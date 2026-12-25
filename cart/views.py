@@ -47,28 +47,24 @@ logger = getLogger(__name__)
             404: OpenApiResponse(description="Product not found."),
         },
     ),
+    clear_cart=extend_schema(
+        operation_id="cart_clear",
+        description="Clear all items from the cart.",
+        tags=["Cart"],
+        request=None,
+        responses={
+            204: OpenApiResponse(description="Cart cleared successfully."),
+        },
+    ),
 )
 class CartViewSet(viewsets.ViewSet):
     """
     A viewset for viewing and editing cart items.
     """
 
-    queryset = None
     lookup_field = 'product_id'
     lookup_url_kwarg = 'product_id'
 
-    def get_queryset(self):
-        if getattr(self, 'swagger_fake_view', False):
-            return None  # For schema generation
-
-    @extend_schema(
-        operation_id="cart_get_details",
-        description="Get the current cart contents with total price.",
-        tags=["Cart"],
-        responses={
-            200: OpenApiResponse(response=CartSerializer, description="Cart details retrieved successfully."),
-        },
-    )
     def list(self, request, *args, **kwargs):
         """
         Retrieve the cart details, including all items and the total price.
@@ -97,17 +93,6 @@ class CartViewSet(viewsets.ViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='add')
-    @extend_schema(
-        operation_id="cart_add_product",
-        description="Add or update a product in the cart.",
-        tags=["Cart"],
-        request=AddToCartSerializer,
-        responses={
-            200: OpenApiResponse(description="Product added/updated in cart."),
-            400: OpenApiResponse(description="Invalid quantity provided."),
-            404: OpenApiResponse(description="Product not found."),
-        },
-    )
     def add_to_cart(self, request, product_id=None):
         """
         Add a product to the cart or update its quantity.
@@ -132,15 +117,6 @@ class CartViewSet(viewsets.ViewSet):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['delete'], url_path='remove')
-    @extend_schema(
-        operation_id="cart_remove_product",
-        description="Remove a product from the cart.",
-        tags=["Cart"],
-        responses={
-            200: OpenApiResponse(description="Product removed from cart."),
-            404: OpenApiResponse(description="Product not found."),
-        },
-    )
     def remove_from_cart(self, request, product_id=None):
         """
         Remove a product from the cart.
@@ -162,14 +138,6 @@ class CartViewSet(viewsets.ViewSet):
             raise
 
     @action(detail=False, methods=['delete'], url_path='clear')
-    @extend_schema(
-        operation_id="cart_clear",
-        description="Clear all items from the cart.",
-        tags=["Cart"],
-        responses={
-            204: OpenApiResponse(description="Cart cleared successfully."),
-        },
-    )
     def clear_cart(self, request):
         """
         Clear all items from the cart.

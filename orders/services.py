@@ -23,7 +23,8 @@ logger = logging.getLogger(__name__)
 class InsufficientStock(Exception):
     def __init__(self, product_name):
         self.product_name = product_name
-        super().__init__(f"Not enough stock for {product_name}.")
+        self.message = f"Not enough stock for {product_name}."
+        super().__init__(self.message)
 
 
 def take_stock(quantities):
@@ -106,7 +107,7 @@ def change_status(order, status, user=None, note=''):
         try:
             reserve_stock(order)
         except InsufficientStock as error:
-            raise ValidationError({'status': str(error)}) from error
+            raise ValidationError({'status': error.message}) from error
 
     order.status = status
     order.save()
@@ -219,7 +220,7 @@ def create_order(user, cart, address, coupon=None, idempotency_key=None):
     try:
         products = take_stock(quantities)
     except InsufficientStock as error:
-        raise ValidationError(str(error)) from error
+        raise ValidationError(error.message) from error
 
     items = [OrderItem(product=products[product_id], quantity=quantity) for product_id, quantity in quantities.items()]
     for item in items:

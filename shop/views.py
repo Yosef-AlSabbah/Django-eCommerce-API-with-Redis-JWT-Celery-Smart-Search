@@ -32,6 +32,7 @@ from .serializers import (
 )
 
 
+@extend_schema(parameters=[OpenApiParameter('product_slug', str, OpenApiParameter.PATH)])
 @extend_schema_view(
     retrieve=extend_schema(
         operation_id="review_retrieve",

@@ -20,6 +20,7 @@ from .services import PaymentError, confirm_payment, start_payment
         operation_id="payment_process",
         description="Create a payment for an order of the current user.",
         tags=["Payments"],
+        request=None,
         responses={
             201: OpenApiResponse(description="Payment URL created successfully."),
             400: OpenApiResponse(description="Already paid, canceled or out of stock, or the gateway refused."),

@@ -351,7 +351,7 @@ class ConfirmPhoneView(APIView):
         try:
             confirm_phone(request.user, **serializer.validated_data)
         except OTPError as error:
-            return ApiResponse.error(message=str(error), status_code=status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.error(message=error.message, status_code=status.HTTP_400_BAD_REQUEST)
         return ApiResponse.success(message='The phone number is confirmed.')
 
 
@@ -369,7 +369,7 @@ class VerifyOTP(sms_views.VerifyOTP):
     """The same as `/sms/verify-otp/`. The response has a shorter format."""
 
     def describe(self, error):
-        return str(error)
+        return error.message
 
     def error(self, message):
         return Response({'error': message}, status=status.HTTP_400_BAD_REQUEST)
