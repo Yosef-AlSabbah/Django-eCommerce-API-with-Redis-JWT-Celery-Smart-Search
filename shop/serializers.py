@@ -1,10 +1,13 @@
-from django.core.cache import cache
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Avg, Count, Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from slugify import slugify
 
 from .models import Attribute, Category, Product, ProductAttribute, Review
 from .recommender import Recommender
+
+RECOMMENDED_PRODUCTS = 10
 
 
 class AttributeSerializer(serializers.ModelSerializer):
@@ -20,7 +23,15 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ['name', 'slug', 'attributes']
-        extra_kwargs = {'slug': {'read_only': True}}
+
+    def validate_name(self, value):
+        # The slug is made from the name and has to be unique.
+        slug = slugify(value)
+        if not slug:
+            raise serializers.ValidationError('The name needs at least one letter or number.')
+        if Category.objects.filter(slug=slug).exclude(pk=getattr(self.instance, 'pk', None)).exists():
+            raise serializers.ValidationError('A category with this name already exists.')
+        return value
 
 
 class ProductAttributeSerializer(serializers.ModelSerializer):
@@ -31,14 +42,19 @@ class ProductAttributeSerializer(serializers.ModelSerializer):
         fields = ['attribute', 'value']
 
 
+class TagListField(serializers.ListField):
+    """Tag names. Reads the tags that were already loaded with the product."""
+
+    child = serializers.CharField(max_length=100)
+
+    def get_attribute(self, product):
+        return [tag.name for tag in product.tags.all()]
+
+
 class ProductSerializer(serializers.ModelSerializer):
     category = serializers.SlugRelatedField(slug_field='slug', queryset=Category.objects.all(), write_only=True)
     category_detail = CategorySerializer(source='category', read_only=True)
-    tags = serializers.ListField(
-        child=serializers.CharField(),
-        source='tags.names',
-        required=False,
-    )
+    tags = TagListField(required=False)
     rating = serializers.SerializerMethodField()
     slug = serializers.ReadOnlyField()
     thumbnail = serializers.ImageField(
@@ -50,23 +66,24 @@ class ProductSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.DictField(child=serializers.FloatField()))
     def get_rating(self, obj):
-        cache_key = f"product_{obj.product_id}_rating"
-        cached_data = cache.get(cache_key)
-        if cached_data is None:
-            reviews = obj.reviews.all()
-            if not reviews:
-                return {"average": 0.0, "count": 0}
-            total_rating = sum(review.rating for review in reviews)
-            count = len(reviews)
-            average_rating = total_rating / count
-            cached_data = {"average": average_rating, "count": count, "total_rating": total_rating}
-            cache.set(cache_key, cached_data, 604800)
-        else:
-            if cached_data["count"] > 0:
-                cached_data["average"] = cached_data["total_rating"] / cached_data["count"]
-            else:
-                cached_data["average"] = 0.0
-        return {"average": cached_data["average"], "count": cached_data["count"]}
+        if not hasattr(obj, 'rating_count'):
+            # A product that was not loaded with `with_details()`, for example a new one.
+            rating = obj.reviews.aggregate(average=Avg('rating'), count=Count('pk'))
+            return {"average": float(rating['average'] or 0), "count": rating['count']}
+        return {"average": float(obj.rating_average or 0), "count": obj.rating_count}
+
+    def validate_attributes_data(self, value):
+        attributes = {}
+        for item in value:
+            name = item.get('attribute_name')
+            if not name or item.get('value') is None:
+                continue
+            if not isinstance(name, str) or len(name) > 100:
+                raise serializers.ValidationError('An attribute name is a text of up to 100 characters.')
+            if name in attributes:
+                raise serializers.ValidationError(f'The attribute "{name}" was given more than once.')
+            attributes[name] = item['value']
+        return attributes
 
     def to_internal_value(self, data):
         if self.instance is None and 'category' not in data:
@@ -74,36 +91,28 @@ class ProductSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
     def create(self, validated_data):
-        tags = validated_data.pop('tags', None)
-        attributes_data = validated_data.pop('attributes_data', [])
-        instance = super().create(validated_data)
-        if tags:
-            instance.tags.set(tags['names'])
-
-        for attr_data in attributes_data:
-            attribute_name = attr_data.get('attribute_name')
-            value = attr_data.get('value')
-            if attribute_name and value is not None:
-                attribute, _ = Attribute.objects.get_or_create(name=attribute_name)
-                ProductAttribute.objects.create(product=instance, attribute=attribute, value=value)
-        return instance
+        return self.save_with_relations(super().create, validated_data)
 
     def update(self, instance, validated_data):
+        return self.save_with_relations(
+            lambda data: super(ProductSerializer, self).update(instance, data), validated_data
+        )
+
+    @transaction.atomic
+    def save_with_relations(self, save, validated_data):
         tags = validated_data.pop('tags', None)
-        attributes_data = validated_data.pop('attributes_data', None)
-        if tags:
-            instance.tags.set(tags['names'])
-
-        if attributes_data is not None:
-            instance.attributes.all().delete()
-            for attr_data in attributes_data:
-                attribute_name = attr_data.get('attribute_name')
-                value = attr_data.get('value')
-                if attribute_name and value is not None:
-                    attribute, _ = Attribute.objects.get_or_create(name=attribute_name)
-                    ProductAttribute.objects.create(product=instance, attribute=attribute, value=value)
-
-        return super().update(instance, validated_data)
+        attributes = validated_data.pop('attributes_data', None)
+        product = save(validated_data)
+        if tags is not None:
+            product.tags.set(tags)
+        if attributes is not None:
+            product.attributes.all().delete()
+            for name, value in attributes.items():
+                attribute, _ = Attribute.objects.get_or_create(name=name)
+                ProductAttribute.objects.create(product=product, attribute=attribute, value=value)
+        # The response has to show the new tags and attributes.
+        product._prefetched_objects_cache = {}
+        return product
 
     class Meta:
         model = Product
@@ -138,23 +147,23 @@ class ProductDetailSerializer(ProductSerializer):
     recommended_products = serializers.SerializerMethodField()
     reviews = serializers.SerializerMethodField()
 
+    @extend_schema_field(ReviewSerializer(many=True))
     def get_reviews(self, obj):
-        reviews = obj.reviews.all()
+        reviews = obj.reviews.select_related('user')
         return ReviewSerializer(reviews, many=True, context=self.context).data
 
+    @extend_schema_field(ProductSerializer(many=True))
     def get_recommended_products(self, obj):
-        recommender = Recommender()
-        recommended_products = [
-            product.product_id for product in recommender.suggest_products_for([obj], max_results=5)
-        ]
-        suggested_products = (
-            Product.objects.filter(
-                Q(category=obj.category) | Q(tags__in=obj.tags.all()) | Q(product_id__in=recommended_products)
-            )
-            .exclude(product_id=obj.product_id)
-            .distinct()[:10]
+        """Products that were bought together with this one, then others with the same category or tags."""
+        products = Recommender().suggest_products_for([obj], max_results=5)
+        shown = [obj.pk, *(product.pk for product in products)]
+        similar = (
+            Product.in_stock.with_details()
+            .filter(Q(category=obj.category) | Q(tags__in=obj.tags.all()))
+            .exclude(pk__in=shown)
+            .distinct()[: RECOMMENDED_PRODUCTS - len(products)]
         )
-        return ProductSerializer(suggested_products, many=True, context=self.context).data
+        return ProductSerializer([*products, *similar], many=True, context=self.context).data
 
     class Meta(ProductSerializer.Meta):
         fields = ProductSerializer.Meta.fields + ['recommended_products', 'reviews']

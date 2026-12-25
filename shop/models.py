@@ -1,8 +1,11 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Avg, Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from slugify import slugify
 from taggit.managers import TaggableManager
@@ -45,7 +48,21 @@ class Category(SluggedModel):
         return f"Category: {self.name}"
 
 
-class InStockManager(models.Manager):
+class ProductQuerySet(models.QuerySet):
+    def with_details(self):
+        """Load everything that ProductSerializer shows, with the same number of queries for any list."""
+        reviews = Review.objects.filter(product=OuterRef('pk')).order_by().values('product')
+        return (
+            self.select_related('category')
+            .prefetch_related('category__attributes', 'tags', 'attributes__attribute')
+            .annotate(
+                rating_average=Subquery(reviews.annotate(value=Avg('rating')).values('value')),
+                rating_count=Coalesce(Subquery(reviews.annotate(value=Count('pk')).values('value')), 0),
+            )
+        )
+
+
+class InStockManager(models.Manager.from_queryset(ProductQuerySet)):
     def get_queryset(self):
         return super().get_queryset().filter(stock__gt=0)
 
@@ -53,7 +70,7 @@ class InStockManager(models.Manager):
 class Product(SluggedModel):
     product_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     description = models.TextField()
-    price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0.0)])
+    price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal(0))])
     stock = models.IntegerField(validators=[MinValueValidator(0)])
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
@@ -68,7 +85,7 @@ class Product(SluggedModel):
         related_name="products",
         on_delete=models.CASCADE,
     )
-    objects = models.Manager()
+    objects = ProductQuerySet.as_manager()
     in_stock = InStockManager()
     tags = TaggableManager(through=CustomTaggedItem)
 
@@ -92,7 +109,8 @@ class Product(SluggedModel):
 
         from django.utils.crypto import get_random_string
 
-        base_slug = f"{slugify(self.name)}-{date.today().strftime('%Y-%m-%d')}"
+        # Leave room for the date and a unique suffix.
+        base_slug = f"{slugify(self.name, max_length=80)}-{date.today().strftime('%Y-%m-%d')}"
         if not self.slug:
             self.slug = base_slug
         else:
@@ -148,10 +166,7 @@ class Review(models.Model):
     def save(self, *args, **kwargs):
         from django.core.exceptions import ValidationError
 
-        # Allow skipping validation when saving from view (where validation already happened)
-        skip_validation = kwargs.pop('skip_validation', False)
-
-        if not skip_validation and not self.product.order_items.filter(order__user=self.user).exists():
+        if self._state.adding and not self.product.order_items.filter(order__user=self.user).exists():
             raise ValidationError("You can only review products you have purchased.")
 
         super().save(*args, **kwargs)

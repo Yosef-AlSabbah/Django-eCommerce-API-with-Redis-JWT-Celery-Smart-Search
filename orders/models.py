@@ -30,6 +30,9 @@ class Order(models.Model):
         SUCCESS = 'success', 'Success'
         FAILED = 'failed', 'Failed'
 
+    # The customer paid, and the order was not canceled.
+    PAID_STATUSES = (Status.PAID, Status.PROCESSING, Status.SHIPPED, Status.DELIVERED)
+
     order_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, related_name='orders', on_delete=models.SET_NULL, null=True)
     address = models.ForeignKey(Address, related_name='orders', on_delete=models.SET_NULL, null=True, blank=True)

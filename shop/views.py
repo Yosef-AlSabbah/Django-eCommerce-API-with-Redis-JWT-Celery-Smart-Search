@@ -1,8 +1,4 @@
-from logging import getLogger
-
 from django.shortcuts import get_object_or_404
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import (
     OpenApiExample,
@@ -13,18 +9,18 @@ from drf_spectacular.utils import (
 )
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
 from ecommerce_api.core.mixins import PaginationMixin
 from ecommerce_api.core.permissions import IsOwnerOrStaff
+from orders.models import Order
 from shop.filters import InStockFilterBackend, ProductFilter, ProductSearchFilterBackend
 
 from .models import Category, Product, Review
 from .serializers import CategorySerializer, ProductDetailSerializer, ProductSerializer, ReviewSerializer
-
-logger = getLogger(__name__)
 
 
 @extend_schema_view(
@@ -108,50 +104,22 @@ class ReviewViewSet(viewsets.ModelViewSet):
         return super().get_permissions()
 
     def get_queryset(self):
-        product_slug = self.kwargs.get('product_slug')
-        logger.info("Fetching reviews for product slug: %s", product_slug)
-        return Review.objects.filter(product__slug=product_slug)
+        return Review.objects.filter(product__slug=self.kwargs.get('product_slug')).select_related('user')
 
     def perform_create(self, serializer):
-        from django.core.exceptions import ValidationError
-        from rest_framework.exceptions import PermissionDenied
-
-        serializer.validated_data['user'] = self.request.user
-        product_slug = self.kwargs.get('product_slug')
-        try:
-            product = get_object_or_404(Product, slug=product_slug)
-
-            # Check if user has purchased this product and the order is completed before saving
-            # Skip this check in test environments
-            from django.conf import settings
-
-            is_testing = getattr(settings, 'TESTING', False)
-
-            if not is_testing:
-                # Check if user has a completed order containing this product
-                from orders.models import Order
-
-                completed_order_exists = product.order_items.filter(
-                    order__user=self.request.user, order__status=Order.Status.PAID
-                ).exists()
-
-                if not completed_order_exists:
-                    raise ValidationError("You can only review products you have purchased and paid for.")
-
-            serializer.save(product=product)
-            logger.info("Review created for product slug: %s by user id: %s", product_slug, self.request.user.id)
-        except ValidationError as e:
-            logger.error("Validation error creating review for product slug: %s: %s", product_slug, e)
-            raise PermissionDenied(detail=str(e.message)) from e
-        except Exception as e:
-            logger.error("Error creating review for product slug: %s: %s", product_slug, e, exc_info=True)
-            raise
+        product = get_object_or_404(Product, slug=self.kwargs['product_slug'])
+        user = self.request.user
+        if not product.order_items.filter(order__user=user, order__status__in=Order.PAID_STATUSES).exists():
+            raise PermissionDenied("You can only review products you have purchased and paid for.")
+        if product.reviews.filter(user=user).exists():
+            raise ValidationError("You have already reviewed this product. You can edit your review.")
+        serializer.save(product=product, user=user)
 
 
 @extend_schema_view(
     list=extend_schema(
         operation_id=r"product\_list",
-        description=r"List all products with filtering, ordering, and search capabilities. Cached for 5 minutes.",
+        description=r"List all products with filtering, ordering, and search. Sold-out products are left out.",
         tags=[r"Products"],
         parameters=[
             OpenApiParameter(name=r"tag", description=r"Filter products by tag slug", required=False, type=str),
@@ -175,7 +143,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
     ),
     retrieve=extend_schema(
         operation_id=r"product\_retrieve",
-        description=r"Retrieve a single product by slug. Cached for 1 hour.",
+        description=r"Retrieve a single product by slug.",
         tags=[r"Products"],
         responses={
             200: OpenApiResponse(description=r"Product details retrieved successfully."),
@@ -253,15 +221,16 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
     Includes filtering, ordering, and recommendations.
     """
 
-    queryset = Product.objects.prefetch_related(r'category', r'tags', r'attributes__attribute')
+    queryset = Product.objects.with_details()
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrStaff]
     serializer_class = ProductSerializer
     filterset_class = ProductFilter
+    # Ordering comes last: it replaces the order by relevance only if the client asks for one.
     filter_backends = [
         DjangoFilterBackend,
-        OrderingFilter,
         InStockFilterBackend,
         ProductSearchFilterBackend,
+        OrderingFilter,
     ]
     ordering_fields = [r'name', r'price', r'stock', r'created']
     lookup_field = r'slug'
@@ -277,51 +246,26 @@ class ProductViewSet(PaginationMixin, viewsets.ModelViewSet):
         return super().get_serializer_class()
 
     def perform_create(self, serializer):
-        try:
-            serializer.save(user=self.request.user)
-            logger.info("Product created by user id: %s", self.request.user.id)
-        except Exception as e:
-            logger.error("Error creating product for user id: %s: %s", self.request.user.id, e, exc_info=True)
-            raise
-
-    @method_decorator(cache_page(60 * 60, key_prefix=r'user_product_detail'))
-    def retrieve(self, request, *args, **kwargs):
-        try:
-            logger.info("Retrieving product detail for slug: %s", kwargs.get(r'slug'))
-            return super().retrieve(request, *args, **kwargs)
-        except Exception as e:
-            logger.error("Error retrieving product: %s", e, exc_info=True)
-            raise
+        serializer.save(user=self.request.user)
 
     @action(detail=False, methods=[r'get'], url_path=r'user-products', url_name=r'user-products')
     def list_user_products(self, request):
-        try:
-            logger.info("Listing user products for user id: %s", request.user.id)
-            username = request.query_params.get('username')
-            if username:
-                logger.info("Filtering products by username: %s", username)
-                queryset = self.queryset.filter(user__username=username)
-            else:
-                if not request.user.is_authenticated:
-                    logger.warning("Unauthenticated user attempted to list their products.")
-                    return Response({"detail": "Authentication required to view your products."}, status=401)
-                user = request.user
-                queryset = self.queryset.filter(user=user)
-            page = self.paginate_queryset(queryset)
-            if page is not None:
-                serializer = self.get_serializer(page, many=True)
-                return self.get_paginated_response(serializer.data)
-            serializer = self.get_serializer(queryset, many=True)
-            return Response(serializer.data)
-        except Exception as e:
-            logger.error("Error listing user products: %s", e, exc_info=True)
-            raise
+        """Products of one seller, including those that are sold out."""
+        username = request.query_params.get('username')
+        if username:
+            queryset = self.get_queryset().filter(user__username=username)
+        elif request.user.is_authenticated:
+            queryset = self.get_queryset().filter(user=request.user)
+        else:
+            return Response({"detail": "Authentication required to view your products."}, status=401)
+        page = self.paginate_queryset(queryset)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
 
 @extend_schema_view(
     list=extend_schema(
         operation_id=r"category\_list",
-        description=r"List all product categories. Publicly accessible. Cached for 24 hours.",
+        description=r"List all product categories. Publicly accessible.",
         tags=[r"Categories"],
         responses={
             200: OpenApiResponse(description=r"Categories retrieved successfully."),
@@ -401,47 +345,3 @@ class CategoryViewSet(PaginationMixin, viewsets.ModelViewSet):
         else:
             self.permission_classes = [permissions.IsAdminUser]
         return super().get_permissions()
-
-    # Remove the cache_page decorator and implement custom caching
-    def list(self, request, *args, **kwargs):
-        from django.core.cache import cache
-
-        try:
-            logger.info("Listing categories")
-
-            # Create a custom cache key that we can easily invalidate
-            cache_key = 'category_list_custom'
-
-            # Check if we have cached data
-            cached_data = cache.get(cache_key)
-
-            if cached_data is None:
-                # If no cached data, get the response and cache it
-                response = super().list(request, *args, **kwargs)
-
-                # Cache the response data for 24 hours
-                cache.set(cache_key, response.data, 60 * 60 * 24)
-
-                return response
-            else:
-                # Return cached data
-                from rest_framework.response import Response
-
-                return Response(cached_data)
-
-        except Exception as e:
-            logger.error("Error listing categories: %s", e, exc_info=True)
-            raise
-
-    def perform_create(self, serializer):
-        from django.db import IntegrityError
-        from rest_framework.exceptions import ValidationError
-
-        try:
-            serializer.save()
-        except IntegrityError as e:
-            logger.error("Integrity error creating category: %s", e, exc_info=True)
-            raise ValidationError({"name": "A category with this name or slug already exists."}) from e
-        except Exception as e:
-            logger.error("Error creating category: %s", e, exc_info=True)
-            raise
