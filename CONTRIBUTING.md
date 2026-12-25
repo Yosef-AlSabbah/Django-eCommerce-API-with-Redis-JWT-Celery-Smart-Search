@@ -6,16 +6,16 @@ to be an expert in this project to start.
 ## Before you start
 
 - Read the [code of conduct](CODE_OF_CONDUCT.md).
-- Search the [issues](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/issues)
+- Search the [issues](https://github.com/Yosef-AlSabbah/hypex-commerce-api/issues)
   and the [roadmap](docs/ROADMAP.md). Somebody may already be working on it.
 - For anything bigger than a small fix, open an issue first. Agreeing on the approach takes minutes;
   rewriting a finished pull request takes days.
 
 | You want to | Do this |
 | --- | --- |
-| Report a bug | Open a [bug report](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/issues/new?template=bug_report.yml) |
+| Report a bug | Open a [bug report](https://github.com/Yosef-AlSabbah/hypex-commerce-api/issues/new?template=bug_report.yml) |
 | Report a security problem | [Report it privately](SECURITY.md), never in an issue |
-| Suggest a feature | Open a [feature request](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/issues/new?template=feature_request.yml) |
+| Suggest a feature | Open a [feature request](https://github.com/Yosef-AlSabbah/hypex-commerce-api/issues/new?template=feature_request.yml) |
 | Ask a question | See [SUPPORT.md](SUPPORT.md) |
 | Fix a typo or a small bug | Open a pull request directly |
 | Build something bigger | Open an issue, agree on the approach, then open a pull request |
@@ -25,8 +25,8 @@ to be an expert in this project to start.
 You need Python 3.12 or newer. The tests need nothing else: no database, no Redis and no `.env` file.
 
 ```bash
-git clone https://github.com/<your-username>/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search.git
-cd Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search
+git clone https://github.com/<your-username>/hypex-commerce-api.git
+cd hypex-commerce-api
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt

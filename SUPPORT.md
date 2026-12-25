@@ -3,7 +3,7 @@
 1. **Read the documentation.** The [README](README.md) covers installation, configuration and the
    API. The [operations notes](docs/OPERATIONS.md) cover running it. A running installation has an
    interactive API reference at `/api/schema/swagger-ui/`.
-2. **Search the [issues](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/issues?q=is%3Aissue)**,
+2. **Search the [issues](https://github.com/Yosef-AlSabbah/hypex-commerce-api/issues?q=is%3Aissue)**,
    including the closed ones.
 3. **Open an issue.** Say what you tried, what you expected and what happened. Include the commit you
    run and the relevant log lines, without passwords, tokens or customer data.

@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-25
+
 ### Security
 
 - The product chat history (`GET /api/v1/chat/<product_id>/`) returns only the messages that the

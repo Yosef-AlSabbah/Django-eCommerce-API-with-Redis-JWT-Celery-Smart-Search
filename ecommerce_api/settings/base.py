@@ -246,7 +246,7 @@ SIMPLE_JWT = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "Hypex eCommerce API Documentation",
     "DESCRIPTION": "RESTful eCommerce API built with Django, JWT, Redis, Celery and WebSockets.",
-    "VERSION": "1.2.6",
+    "VERSION": "2.0.0",
     "SERVE_INCLUDE_SCHEMA": True,  # Enables schema serving at runtime
     "SCHEMA_PATH_PREFIX": "/api/v1",  # Filter paths for the documented schema
     # Enforce strict validation and clean documentation
