@@ -1,5 +1,8 @@
-from django.shortcuts import get_object_or_404
+from django.conf import settings
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views import View
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -8,16 +11,17 @@ from rest_framework.views import APIView
 from ecommerce_api.core.api_standard_response import ApiResponse
 from orders.models import Order
 
+from .gateways import get_gateway
 from .services import PaymentError, confirm_payment, start_payment
 
 
 @extend_schema_view(
     post=extend_schema(
         operation_id="payment_process",
-        description="Create a Zibal payment request for an order of the current user.",
+        description="Create a payment for an order of the current user.",
         tags=["Payments"],
         responses={
-            201: OpenApiResponse(description="Zibal payment URL created successfully."),
+            201: OpenApiResponse(description="Payment URL created successfully."),
             400: OpenApiResponse(description="Already paid, canceled or out of stock, or the gateway refused."),
         },
     )
@@ -38,7 +42,7 @@ class PaymentProcessAPIView(APIView):
 @extend_schema_view(
     get=extend_schema(
         operation_id="payment_verify",
-        description="Verify a Zibal payment.",
+        description="Verify a payment.",
         tags=["Payments"],
         responses={
             200: OpenApiResponse(description="Payment verified successfully."),
@@ -61,3 +65,24 @@ class PaymentVerifyAPIView(APIView):
         except PaymentError as error:
             return ApiResponse.error(message=error.message, status_code=error.status_code)
         return ApiResponse.success(message="Payment verified. Shipment creation is in progress.")
+
+
+class DummyPaymentView(View):
+    """The payment page of DummyGateway."""
+
+    def dispatch(self, request, track_id):
+        if 'dummy' not in settings.PAYMENT_GATEWAYS:
+            raise Http404
+        self.gateway = get_gateway('dummy')
+        self.payment = self.gateway.get(track_id)
+        if self.payment is None:
+            raise Http404
+        return super().dispatch(request, track_id)
+
+    def get(self, request, track_id):
+        return render(request, 'payment/dummy.html', self.payment)
+
+    def post(self, request, track_id):
+        status = 'paid' if request.POST.get('result') == 'paid' else 'declined'
+        self.gateway.save(track_id, {**self.payment, 'status': status})
+        return redirect(f'{self.payment["callback_url"]}?trackId={track_id}')

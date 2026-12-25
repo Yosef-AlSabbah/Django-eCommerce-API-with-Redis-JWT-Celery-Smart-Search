@@ -9,6 +9,9 @@ DEBUG = False
 if SECRET_KEY.startswith('django-insecure'):
     raise ImproperlyConfigured('Set SECRET_KEY to a long random value before running with DEBUG=False.')
 
+if PAYMENT_GATEWAY not in PAYMENT_GATEWAYS or SHIPPING_PROVIDER not in SHIPPING_PROVIDERS:
+    raise ImproperlyConfigured('PAYMENT_GATEWAY or SHIPPING_PROVIDER is unknown, or only meant for development.')
+
 # Comma-separated "Name <address>" entries that receive error reports.
 ADMINS = [parts for parts in getaddresses(env.list('ADMINS', default=[])) if parts[1]]
 

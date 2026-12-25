@@ -20,6 +20,14 @@ CORS_ALLOWED_ORIGINS = env.list(
 if not SMS_IR_API_KEY:
     SMS_PROVIDER = env('SMS_PROVIDER', default='sms.providers.ConsoleSmsProvider')
 
+# Without keys, use stand-ins, so that a complete order can be tried on a local machine.
+PAYMENT_GATEWAYS['dummy'] = 'payment.gateways.DummyGateway'
+if not ZIBAL_MERCHANT_ID:
+    PAYMENT_GATEWAY = env('PAYMENT_GATEWAY', default='dummy')
+SHIPPING_PROVIDERS['dummy'] = 'shipping.providers.DummyShippingProvider'
+if not POSTEX_API_KEY:
+    SHIPPING_PROVIDER = env('SHIPPING_PROVIDER', default='dummy')
+
 # Development tools are used only when requirements-dev.txt is installed.
 if find_spec('debug_toolbar'):
     INSTALLED_APPS += ['debug_toolbar']

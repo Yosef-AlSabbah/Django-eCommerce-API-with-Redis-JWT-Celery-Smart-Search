@@ -336,6 +336,16 @@ SMS_IR_API_KEY = env('SMS_IR_API_KEY', default='')
 SMS_IR_LINE_NUMBER = env('SMS_IR_LINE_NUMBER', default='')
 SMS_IR_OTP_TEMPLATE_ID = env('SMS_IR_OTP_TEMPLATE_ID', default=123456)
 
+# Providers by name. PAYMENT_GATEWAY and SHIPPING_PROVIDER choose the ones for new orders.
+PAYMENT_GATEWAYS = {
+    'zibal': 'payment.gateways.ZibalGateway',
+}
+PAYMENT_GATEWAY = env('PAYMENT_GATEWAY', default='zibal')
+SHIPPING_PROVIDERS = {
+    'postex': 'shipping.providers.PostexShippingProvider',
+}
+SHIPPING_PROVIDER = env('SHIPPING_PROVIDER', default='postex')
+
 # Zibal (payments)
 ZIBAL_MERCHANT_ID = env('ZIBAL_MERCHANT_ID', default='')
 
