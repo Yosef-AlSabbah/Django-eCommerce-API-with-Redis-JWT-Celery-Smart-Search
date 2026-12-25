@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from .models import Address, Profile
@@ -16,7 +16,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source="user.email", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
     password = serializers.CharField(write_only=True, required=True, source="user.password")
-    phone_number = serializers.CharField(source="user.phone_number", required=False)
+    phone_number = serializers.CharField(source="user.phone_number", required=False, allow_blank=True, allow_null=True)
 
     # Fields from the Profile model
     profile_pic = serializers.ImageField(
@@ -48,37 +48,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
         Validate the phone number format.
         """
         if not value:
-            return value  # Allow blank phone numbers if the field is optional
+            return None  # Removes the number. An empty string would have to be unique.
 
-        import re
-
-        pattern = r'^\+?1?\d{9,15}$'
-        if not re.match(pattern, value):
-            raise serializers.ValidationError(
-                "Phone number must be entered in the format: '+999999999'. Up to 15 digits allowed."
-            )
+        User._meta.get_field("phone_number").run_validators(value)
+        if User.objects.filter(phone_number=value).exclude(pk=self.context["request"].user.pk).exists():
+            raise serializers.ValidationError("A user with this phone number already exists.")
         return value
 
-    def create(self, validated_data):
-        """Create a new user and their profile."""
-        user_data = validated_data.pop("user")
-        profile_pic = validated_data.pop("profile_pic", None)
-
-        with transaction.atomic():
-            # Create the User instance
-            user = User.objects.create_user(**user_data)
-            user.set_password(user_data["password"])
-            user.save()
-
-            # Create the Profile instance
-            profile = Profile.objects.create(user=user, **validated_data)
-
-            # Attach profile_pic if provided
-            if profile_pic:
-                profile.profile_pic = profile_pic
-                profile.save()
-
-        return profile
+    def validate_password(self, value):
+        validate_password(value, self.context["request"].user)
+        return value
 
     def update(self, instance, validated_data):
         """Update the user's profile and associated user fields."""

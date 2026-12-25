@@ -1,5 +1,3 @@
-from logging import getLogger
-
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework.permissions import IsAuthenticated
@@ -10,8 +8,6 @@ from ecommerce_api.core.mixins import PaginationMixin
 from shop.models import Product
 
 from .models import Message
-
-logger = getLogger(__name__)
 
 
 @extend_schema_view(
@@ -40,33 +36,24 @@ class ProductChatAPIView(PaginationMixin, APIView):
     def get(self, request, product_id):
         try:
             product = Product.objects.get(product_id=product_id)
-        except Product.DoesNotExist as e:
-            logger.error(f"Product not found for id {product_id}: {e}", exc_info=True)
+        except Product.DoesNotExist:
             return Response({"error": "Product not found."}, status=404)
 
-        try:
-            messages = (
-                Message.objects.filter(
-                    Q(sender=request.user) | Q(recipient=request.user),
-                    product_id=product.product_id,
-                )
-                .select_related("sender", "recipient")
-                .order_by("-id")
-            )
-            paginator = self.pagination_class()
-            paginated_messages = paginator.paginate_queryset(messages, request)
-            messages_data = [
-                {
-                    "sender": message.sender.username,
-                    "recipient": message.recipient.username,
-                    "content": message.content,
-                    "timestamp": message.sent_at,
-                }
-                for message in reversed(paginated_messages)
-            ]
-            return paginator.get_paginated_response(
-                {"product": product.name, "product_url": product.get_absolute_url(), "messages": messages_data}
-            )
-        except Exception as e:
-            logger.error(f"Error retrieving chat messages for product id {product_id}: {e}", exc_info=True)
-            return Response({"error": "An error occurred retrieving chat messages."}, status=500)
+        messages = (
+            Message.objects.filter(Q(sender=request.user) | Q(recipient=request.user), product=product)
+            .select_related("sender", "recipient")
+            .order_by("-id")
+        )
+        paginator = self.pagination_class()
+        messages_data = [
+            {
+                "sender": message.sender.username,
+                "recipient": message.recipient.username,
+                "content": message.content,
+                "timestamp": message.sent_at,
+            }
+            for message in reversed(paginator.paginate_queryset(messages, request))
+        ]
+        return paginator.get_paginated_response(
+            {"product": product.name, "product_url": product.get_absolute_url(), "messages": messages_data}
+        )

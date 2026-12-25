@@ -11,6 +11,11 @@ first so that we can agree on the approach.
 - Tax rules by product type or region
 - Search in an external engine such as Elasticsearch, for very large catalogues
 
+## Accounts
+
+- Confirm a phone number before it is added to an existing account
+- Let people who signed up with a phone number add an e-mail address
+
 ## Orders and payments
 
 - Order status history, cancellation and refunds

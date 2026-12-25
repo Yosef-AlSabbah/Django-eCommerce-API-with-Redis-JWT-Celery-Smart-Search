@@ -7,6 +7,8 @@ x-app: &app
   build: .
   image: django-ecommerce-api
   env_file: .env
+  environment:
+    NUM_PROXIES: ${NUM_PROXIES:-1}
   restart: unless-stopped
 
 services:

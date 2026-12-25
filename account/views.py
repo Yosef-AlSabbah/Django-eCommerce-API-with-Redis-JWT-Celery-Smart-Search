@@ -1,10 +1,4 @@
-import secrets
-from datetime import timedelta
-from logging import getLogger
-
-from django.conf import settings
 from django.shortcuts import render
-from django.utils import timezone
 from django.views import View
 from djoser.views import UserViewSet as BaseUserViewSet
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -12,26 +6,25 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenBlacklistView
 from rest_framework_simplejwt.views import TokenObtainPairView as BaseTokenObtainPairView
 from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshView
 from rest_framework_simplejwt.views import TokenVerifyView as BaseTokenVerifyView
 
-from sms.models import OTPCode
-from sms.providers import SmsIrProvider
+from sms import views as sms_views
 
-from .models import Address, Profile, UserAccount
+from .models import Address, Profile
 from .serializers import AddressSerializer, RefreshTokenSerializer, UserProfileSerializer
-
-logger = getLogger(__name__)
 
 
 class UserViewSet(BaseUserViewSet):
     """
     View for managing user actions including profile operations and authentication flows.
     """
+
+    # Set per route in urls.py. Sending e-mails and guessing passwords have their own limits.
+    throttle_scope = None
 
     @extend_schema(
         operation_id="user_me_retrieve",
@@ -78,31 +71,26 @@ class UserViewSet(BaseUserViewSet):
         """
         Manage operations on the authenticated user's profile.
         """
-        try:
-            # Get the user's profile for serialization
-            profile, created = Profile.objects.get_or_create(user=request.user)
+        # Get the user's profile for serialization
+        profile, created = Profile.objects.get_or_create(user=request.user)
 
-            if request.method == "GET":
-                serializer = UserProfileSerializer(profile, context={'request': request})
-                return Response({"message": "Profile retrieved", "data": serializer.data}, status=status.HTTP_200_OK)
+        if request.method == "GET":
+            serializer = UserProfileSerializer(profile, context={'request': request})
+            return Response({"message": "Profile retrieved", "data": serializer.data}, status=status.HTTP_200_OK)
 
-            elif request.method in ["PUT", "PATCH"]:
-                partial = request.method == "PATCH"
-                serializer = UserProfileSerializer(
-                    profile, data=request.data, partial=partial, context={'request': request}
-                )
-                serializer.is_valid(raise_exception=True)
-                serializer.save()  # This calls the update method on the serializer
-                return Response({"message": "Profile updated", "data": serializer.data}, status=status.HTTP_200_OK)
+        elif request.method in ["PUT", "PATCH"]:
+            partial = request.method == "PATCH"
+            serializer = UserProfileSerializer(
+                profile, data=request.data, partial=partial, context={'request': request}
+            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save()  # This calls the update method on the serializer
+            return Response({"message": "Profile updated", "data": serializer.data}, status=status.HTTP_200_OK)
 
-            elif request.method == "DELETE":
-                user = request.user
-                user.delete()
-                return Response({"message": "Profile deleted"}, status=status.HTTP_204_NO_CONTENT)
-
-        except Exception as e:
-            logger.error(f"Error during profile management: {e}", exc_info=True)
-            raise  # Let the exception handler deal with it
+        elif request.method == "DELETE":
+            user = request.user
+            user.delete()
+            return Response({"message": "Profile deleted"}, status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
         operation_id="user_register",
@@ -121,18 +109,14 @@ class UserViewSet(BaseUserViewSet):
         """
         Handle POST requests to create a new user account.
         """
-        try:
-            response = super().create(request, *args, **kwargs)
-            return Response(
-                {
-                    "message": "User successfully registered. Please check your email to activate your account.",
-                    "data": response.data,
-                },
-                status=response.status_code,
-            )
-        except Exception as e:
-            logger.error(f"Error during user registration: {e}", exc_info=True)
-            raise
+        response = super().create(request, *args, **kwargs)
+        return Response(
+            {
+                "message": "User successfully registered. Please check your email to activate your account.",
+                "data": response.data,
+            },
+            status=response.status_code,
+        )
 
     @extend_schema(
         operation_id="user_activate",
@@ -148,14 +132,10 @@ class UserViewSet(BaseUserViewSet):
         """
         Activate a user account using the activation key.
         """
-        try:
-            response = super().activation(request, *args, **kwargs)
-            return Response(
-                {"message": "Account successfully activated", "data": response.data}, status=response.status_code
-            )
-        except Exception as e:
-            logger.error(f"Error during account activation: {e}", exc_info=True)
-            raise
+        response = super().activation(request, *args, **kwargs)
+        return Response(
+            {"message": "Account successfully activated", "data": response.data}, status=response.status_code
+        )
 
     @extend_schema(
         operation_id="user_set_password",
@@ -171,14 +151,10 @@ class UserViewSet(BaseUserViewSet):
         """
         Set a new password for the authenticated user.
         """
-        try:
-            response = super().set_password(request, *args, **kwargs)
-            return Response(
-                {"message": "Password successfully updated", "data": response.data}, status=response.status_code
-            )
-        except Exception as e:
-            logger.error(f"Error during password update: {e}", exc_info=True)
-            raise
+        response = super().set_password(request, *args, **kwargs)
+        return Response(
+            {"message": "Password successfully updated", "data": response.data}, status=response.status_code
+        )
 
     @extend_schema(
         operation_id="user_reset_password",
@@ -194,14 +170,8 @@ class UserViewSet(BaseUserViewSet):
         """
         Initiate a password reset request.
         """
-        try:
-            response = super().reset_password(request, *args, **kwargs)
-            return Response(
-                {"message": "Password reset email sent", "data": response.data}, status=response.status_code
-            )
-        except Exception as e:
-            logger.error(f"Error during password reset request: {e}", exc_info=True)
-            raise
+        response = super().reset_password(request, *args, **kwargs)
+        return Response({"message": "Password reset email sent", "data": response.data}, status=response.status_code)
 
     @extend_schema(
         operation_id="user_reset_password_confirm",
@@ -217,14 +187,8 @@ class UserViewSet(BaseUserViewSet):
         """
         Confirm a password reset using the token and new password.
         """
-        try:
-            response = super().reset_password_confirm(request, *args, **kwargs)
-            return Response(
-                {"message": "Password successfully reset", "data": response.data}, status=response.status_code
-            )
-        except Exception as e:
-            logger.error(f"Error during password reset confirmation: {e}", exc_info=True)
-            raise
+        response = super().reset_password_confirm(request, *args, **kwargs)
+        return Response({"message": "Password successfully reset", "data": response.data}, status=response.status_code)
 
     @extend_schema(
         operation_id="user_staff_check",
@@ -240,21 +204,19 @@ class UserViewSet(BaseUserViewSet):
         """
         Check if the authenticated user is a staff member.
         """
-        try:
-            is_staff = request.user.is_staff
-            return Response(
-                {"is_staff": is_staff, "message": f"User {'is' if is_staff else 'is not'} a staff member"},
-                status=status.HTTP_200_OK,
-            )
-        except Exception as e:
-            logger.error("Error checking staff status: %s", e, exc_info=True)
-            return Response({"error": "Unable to check staff status"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        is_staff = request.user.is_staff
+        return Response(
+            {"is_staff": is_staff, "message": f"User {'is' if is_staff else 'is not'} a staff member"},
+            status=status.HTTP_200_OK,
+        )
 
 
 class TokenObtainPairView(BaseTokenObtainPairView):
     """
     Handle POST requests to obtain a new pair of access and refresh tokens.
     """
+
+    throttle_scope = 'login'
 
     @extend_schema(
         operation_id="token_obtain",
@@ -266,14 +228,8 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         },
     )
     def post(self, request, *args, **kwargs):
-        try:
-            response = super().post(request, *args, **kwargs)
-            return Response(
-                {"message": "Token successfully obtained", "data": response.data}, status=response.status_code
-            )
-        except Exception as e:
-            logger.error(f"Error during token obtain: {e}", exc_info=True)
-            raise
+        response = super().post(request, *args, **kwargs)
+        return Response({"message": "Token successfully obtained", "data": response.data}, status=response.status_code)
 
 
 class TokenRefreshView(BaseTokenRefreshView):
@@ -291,14 +247,10 @@ class TokenRefreshView(BaseTokenRefreshView):
         },
     )
     def post(self, request, *args, **kwargs):
-        try:
-            response = super().post(request, *args, **kwargs)
-            return Response(
-                {"message": "Access token successfully refreshed", "data": response.data}, status=response.status_code
-            )
-        except Exception as e:
-            logger.error(f"Error during token refresh: {e}", exc_info=True)
-            raise
+        response = super().post(request, *args, **kwargs)
+        return Response(
+            {"message": "Access token successfully refreshed", "data": response.data}, status=response.status_code
+        )
 
 
 class TokenVerifyView(BaseTokenVerifyView):
@@ -316,12 +268,8 @@ class TokenVerifyView(BaseTokenVerifyView):
         },
     )
     def post(self, request, *args, **kwargs):
-        try:
-            response = super().post(request, *args, **kwargs)
-            return Response({"message": "Token is valid", "data": response.data}, status=response.status_code)
-        except Exception as e:
-            logger.error(f"Error during token verification: {e}", exc_info=True)
-            raise
+        response = super().post(request, *args, **kwargs)
+        return Response({"message": "Token is valid", "data": response.data}, status=response.status_code)
 
 
 class TokenDestroyView(TokenBlacklistView):
@@ -343,15 +291,11 @@ class TokenDestroyView(TokenBlacklistView):
     )
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
-        try:
-            serializer.is_valid(raise_exception=True)
-            refresh_token = serializer.validated_data["refresh"]
-            token = RefreshToken(refresh_token)
-            token.blacklist()
-            return Response({"message": "Successfully logged out"}, status=status.HTTP_205_RESET_CONTENT)
-        except Exception as e:
-            logger.error(f"Error during logout: {e}", exc_info=True)
-            raise
+        serializer.is_valid(raise_exception=True)
+        refresh_token = serializer.validated_data["refresh"]
+        token = RefreshToken(refresh_token)
+        token.blacklist()
+        return Response({"message": "Successfully logged out"}, status=status.HTTP_205_RESET_CONTENT)
 
 
 @extend_schema(tags=["Addresses"])
@@ -384,66 +328,24 @@ class ActivateView(View):
         )
 
 
-def generate_otp():
-    return str(secrets.randbelow(900000) + 100000)
+class RequestOTP(sms_views.RequestOTP):
+    """The same as `/sms/request-otp/`. The response has a shorter format."""
+
+    def error(self, message, status_code=status.HTTP_400_BAD_REQUEST):
+        return Response({'error': message}, status=status_code)
+
+    def sent(self):
+        return Response({'message': 'OTP sent successfully'})
 
 
-class RequestOTP(APIView):
-    def post(self, request):
-        phone = request.data.get('phone')
-        if not phone:
-            return Response({'error': 'Phone number is required'}, status=status.HTTP_400_BAD_REQUEST)
+class VerifyOTP(sms_views.VerifyOTP):
+    """The same as `/sms/verify-otp/`. The response has a shorter format."""
 
-        otp_code = generate_otp()
-        expires_at = timezone.now() + timedelta(minutes=5)
+    def describe(self, error):
+        return str(error)
 
-        OTPCode.objects.create(phone=phone, code=otp_code, expires_at=expires_at)
+    def error(self, message):
+        return Response({'error': message}, status=status.HTTP_400_BAD_REQUEST)
 
-        sms_provider = SmsIrProvider()
-        template_id = settings.SMS_IR_OTP_TEMPLATE_ID
-        response = sms_provider.send_otp(phone, otp_code, template_id)
-
-        if response.get('status') == 1:
-            return Response({'message': 'OTP sent successfully'}, status=status.HTTP_200_OK)
-        else:
-            return Response({'error': 'Failed to send OTP'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-class VerifyOTP(APIView):
-    def post(self, request):
-        phone = request.data.get('phone')
-        code = request.data.get('code')
-
-        if not phone or not code:
-            return Response({'error': 'Phone and code are required'}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            otp = OTPCode.objects.get(phone=phone, code=code, used=False)
-        except OTPCode.DoesNotExist:
-            return Response({'error': 'Invalid OTP'}, status=status.HTTP_400_BAD_REQUEST)
-
-        if otp.is_expired():
-            return Response({'error': 'OTP has expired'}, status=status.HTTP_400_BAD_REQUEST)
-
-        otp.used = True
-        otp.save()
-
-        try:
-            user = UserAccount.objects.get(phone_number=phone)
-        except UserAccount.DoesNotExist:
-            user = UserAccount.objects.create_user(
-                email=None,  # Email can be set later
-                phone_number=phone,
-                password=None,
-            )
-            # You might want to set a flag to indicate that the user needs to complete their profile
-            user.is_active = True
-            user.save()
-
-        refresh = RefreshToken.for_user(user)
-        return Response(
-            {
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            }
-        )
+    def tokens(self, data):
+        return Response(data)

@@ -1,22 +1,13 @@
-from django.utils.deprecation import MiddlewareMixin
-
-
-class CartSessionMiddleware(MiddlewareMixin):
+class CartSessionMiddleware:
     """
-    Middleware to handle cart session for React clients.
-    Ensures session is created and cart session ID is properly set.
+    Give every client of the cart a session, so that the cart also works without an account.
+    The key is sent in the session cookie only.
     """
 
-    def process_request(self, request):
-        # Ensure session exists for cart endpoints
-        if '/cart/' in request.path:
-            if not request.session.session_key:
-                request.session.create()
-        return None
+    def __init__(self, get_response):
+        self.get_response = get_response
 
-    def process_response(self, request, response):
-        # Add session ID to response headers for React client
-        if '/cart/' in request.path and hasattr(request, 'session'):
-            if request.session.session_key:
-                response['X-Session-ID'] = request.session.session_key
-        return response
+    def __call__(self, request):
+        if '/cart/' in request.path and not request.session.session_key:
+            request.session.create()
+        return self.get_response(request)

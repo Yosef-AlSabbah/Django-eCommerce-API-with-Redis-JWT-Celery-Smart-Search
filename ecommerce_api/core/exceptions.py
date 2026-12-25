@@ -38,7 +38,12 @@ def custom_exception_handler(exc, context):
             errors = None  # No detailed errors available
 
         # Return a standardized error response with the extracted details
-        return ApiResponse.error(message=message, status_code=response.status_code, errors=errors)
+        error_response = ApiResponse.error(message=message, status_code=response.status_code, errors=errors)
+        # Clients need these to know how to sign in and when to try again.
+        for header in ('WWW-Authenticate', 'Retry-After'):
+            if header in response.headers:
+                error_response[header] = response.headers[header]
+        return error_response
 
     # Log the internal server error
     logger.error("Internal server error occurred", exc_info=exc)

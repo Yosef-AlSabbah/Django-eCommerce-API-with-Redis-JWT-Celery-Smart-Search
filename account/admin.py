@@ -22,7 +22,7 @@ class UserAccountAdmin(BaseUserAdmin):
     fieldsets = (
         (None, {'fields': ('email', 'username', 'password')}),
         ('Personal Info', {'fields': ('first_name', 'last_name', 'phone_number', 'bio', 'profile_image')}),
-        ('Permissions', {'fields': ('is_active', 'is_staff', 'is_manager', 'is_admin')}),
+        ('Permissions', {'fields': ('is_active', 'is_staff', 'is_superuser', 'is_manager', 'is_admin')}),
         ('Important dates', {'fields': ('last_login', 'date_joined')}),
         (
             'Advanced options',
@@ -60,19 +60,23 @@ class UserAccountAdmin(BaseUserAdmin):
     # Ensure email and username are used for logging in and user identification
     ordering = ('email',)
 
-    def has_add_permission(self, request):
-        """
-        Control add permissions if needed.
-        """
-        return True
+    # Who may do what follows the permissions of Django. Only superusers can hand out rights or
+    # change other superusers. Otherwise staff could promote themselves.
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if not request.user.is_superuser:
+            fields = (*fields, 'is_staff', 'is_superuser', 'is_manager', 'is_admin', 'groups', 'user_permissions')
+        return fields
 
     def has_change_permission(self, request, obj=None):
-        """
-        Allow edits only for staff members.
-        """
-        if request.user.is_staff:
-            return True
-        return False
+        if obj is not None and obj.is_superuser and not request.user.is_superuser:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.is_superuser and not request.user.is_superuser:
+            return False
+        return super().has_delete_permission(request, obj)
 
 
 # Register the ProfileAdmin as well
@@ -86,17 +90,6 @@ class ProfileAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'user__email')  # Use 'username' and 'email' instead of 'name'
 
     readonly_fields = ('balance', 'date_created')  # Make balance and date_created read-only
-
-    def get_form(self, request, obj=None, **kwargs):
-        """Customize form to limit user choices and enforce creation-only permissions."""
-        form = super().get_form(request, obj, **kwargs)
-        if obj is None:
-            # Restrict user choices to those without a profile only during creation
-            form.base_fields['user'].queryset = UserAccount.objects.filter(profile__isnull=True)
-        else:
-            # Make the user field read-only when viewing an existing profile
-            self.readonly_fields = ('user', 'balance', 'date_created')
-        return form
 
     def has_change_permission(self, request, obj=None):
         """

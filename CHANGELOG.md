@@ -17,6 +17,15 @@ All notable changes to this project are documented in this file. The format is b
 - Payments are compared with the total of the order, and a repeated or simultaneous confirmation of a
   payment has no effect.
 - Keys of payment and shipping providers, and customer addresses, are no longer written to the log.
+- One-time codes allow five wrong guesses, a new code replaces the earlier ones, and codes can be
+  requested once a minute and five times an hour for a number. Inactive accounts cannot use them.
+- Attempts to sign in, registrations and e-mails to users have their own request limits. Clients are
+  recognised by an address that they cannot choose themselves.
+- A new password ends all sessions of the user, and passwords set through `/auth/me/` follow the
+  password rules.
+- One-time codes and phone numbers are no longer written to the log.
+- Only superusers can give rights to users or change other superusers in the admin site.
+- WebSocket connections from unknown sites are refused.
 
 ### Added
 
@@ -33,6 +42,11 @@ All notable changes to this project are documented in this file. The format is b
   "Needs review" in the admin site.
 - `TAX_RATE`, `SHIPPING_FLAT_RATE` and `DEFAULT_PRODUCT_WEIGHT` settings.
 - Items of an order also contain `product_id`, `product_name` and `unit_price`.
+- WebSockets accept access tokens, as a subprotocol or in the `Authorization` header.
+- `SMS_PROVIDER` selects how text messages are sent. In development they are printed to the log unless
+  `SMS_IR_API_KEY` is set.
+- `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS`, `THROTTLE_ANON`, `THROTTLE_USER`, `THROTTLE_LOGIN` and
+  `NUM_PROXIES` settings.
 
 ### Fixed
 
@@ -64,6 +78,14 @@ All notable changes to this project are documented in this file. The format is b
 - A new shipping cost also updates the total of the order.
 - Staff can change the status of an order. Before, the change was accepted and ignored.
 - `PATCH /api/v1/coupon/<id>/` works without sending all fields.
+- Signing in with a one-time code creates an account for a new phone number. It ended in an error.
+- The link in the activation e-mail uses `DOMAIN`. It always pointed to `127.0.0.1:8000`.
+- A phone number that is already in use gives a validation error instead of a server error, and any
+  number of users can leave it empty.
+- Accounts and products that have chat messages can be deleted. The messages are deleted with them.
+- Malformed search requests over the WebSocket get an answer instead of closing the connection.
+- Error responses keep their `Retry-After` and `WWW-Authenticate` headers.
+- A page of the chat history that does not exist gives 404 instead of 500.
 
 ### Changed
 
@@ -86,6 +108,15 @@ All notable changes to this project are documented in this file. The format is b
 - `POST /shipping/calculate-cost/` needs a signed-in user.
 - Staff can no longer write calculated amounts of an order (`subtotal`, `discount_amount`,
   `total_payable`) or its currency.
+- **Access tokens are valid for one hour instead of 15 days.** They cannot be revoked, and they outlived
+  their refresh tokens. Clients have to use `/auth/token/refresh/`, or set `JWT_ACCESS_MINUTES`.
+- **Everybody has to sign in again after the upgrade**, because older tokens are not tied to a password.
+- **Set `NUM_PROXIES` if you run your own proxy** in front of the application. See `docs/OPERATIONS.md`.
+- Browser clients that use the WebSockets have to be listed in `CORS_ALLOWED_ORIGINS`, unless they are
+  served from one of the `ALLOWED_HOSTS`.
+- The cart no longer sends its session key in an `X-Session-ID` header. The cookie contains it.
+- Staff need the permissions of Django to change users in the admin site.
+- Responses with status 204 and 205 have no body.
 
 ### Removed
 

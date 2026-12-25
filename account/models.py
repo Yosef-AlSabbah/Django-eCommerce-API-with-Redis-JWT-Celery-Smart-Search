@@ -96,10 +96,22 @@ class UserAccount(AbstractUser, PermissionsMixin):
     is_manager = models.BooleanField(_('manager status'), default=False)
     is_admin = models.BooleanField(_('admin status'), default=False)
 
+    # Accounts that were created with a phone number get an address in this domain.
+    PLACEHOLDER_EMAIL_DOMAIN = 'phone.invalid'
+
     objects = UserManager()
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username', 'phone_number', 'first_name', 'last_name']
+
+    def save(self, *args, **kwargs):
+        # An empty string would count as a number, and could be used only once.
+        self.phone_number = self.phone_number or None
+        super().save(*args, **kwargs)
+
+    @property
+    def has_real_email(self):
+        return bool(self.email) and not self.email.endswith(f'@{self.PLACEHOLDER_EMAIL_DOMAIN}')
 
     @property
     def name(self):

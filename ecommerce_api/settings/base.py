@@ -40,7 +40,7 @@ CORS_ALLOW_HEADERS = [
     'x-requested-with',
 ]
 
-CORS_EXPOSE_HEADERS = ['csrftoken', 'sessionid']
+CORS_EXPOSE_HEADERS = ['Retry-After']
 
 # Application definition
 #      ╭──────────────────────────────────────────────────────────╮
@@ -199,11 +199,21 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle',
+        # For views with a `throttle_scope`
+        'rest_framework.throttling.ScopedRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '400/day',
-        'user': '1000/day',
+        'anon': env('THROTTLE_ANON', default='400/day'),
+        'user': env('THROTTLE_USER', default='1000/day'),
+        'login': env('THROTTLE_LOGIN', default='10/min'),
+        'register': '20/hour',
+        'email': '10/hour',
+        'otp_request': '10/hour',
+        'otp_verify': '10/min',
     },
+    # Number of proxies in front of the application. Clients are recognised by the address that the
+    # outermost of them reports. 0 ignores X-Forwarded-For, which anyone can send.
+    'NUM_PROXIES': env.int('NUM_PROXIES', default=0),
     'DEFAULT_PARSER_CLASSES': [
         'rest_framework.parsers.JSONParser',
         'rest_framework.parsers.MultiPartParser',
@@ -215,12 +225,12 @@ REST_FRAMEWORK = {
 #      │       Configuration for JWT Authentication Tokens        │
 #      ╰──────────────────────────────────────────────────────────╯
 SIMPLE_JWT = {
-    # Sets the lifespan of the access token.
-    # After it expires, the client uses the refresh token to get a new one.
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=15),
-    # Sets the lifespan of the refresh token.
-    # After 7 days, the refresh token will expire, requiring the user to re-authenticate to get a new refresh token.
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    # An access token cannot be revoked, so it is short-lived. Clients renew it with the refresh token.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=env.int('JWT_ACCESS_MINUTES', default=60)),
+    # After this time without a visit, users have to sign in again.
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=env.int('JWT_REFRESH_DAYS', default=7)),
+    # A new password ends all sessions.
+    'CHECK_REVOKE_TOKEN': True,
     # Defines the class used for authentication tokens, specifying AccessToken here
     # as the type of token used by Simple JWT.
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
@@ -312,6 +322,9 @@ DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Hypex <no-reply@example.
 SITE_ID = 1
 
 ASGI_APPLICATION = 'ecommerce_api.asgi.application'
+
+# Class that sends text messages
+SMS_PROVIDER = env('SMS_PROVIDER', default='sms.providers.SmsIrProvider')
 
 # SMS.ir (one-time passwords)
 SMS_IR_API_KEY = env('SMS_IR_API_KEY', default='')
