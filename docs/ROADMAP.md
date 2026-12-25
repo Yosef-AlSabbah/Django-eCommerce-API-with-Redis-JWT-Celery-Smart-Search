@@ -27,4 +27,4 @@ first so that we can agree on the approach.
 
 ## Operations
 
-- Sales reports for staff
+- Export of reports, and reports for single sellers

@@ -65,6 +65,9 @@ All notable changes to this project are documented in this file. The format is b
 - `/api/v1/wishlist/`.
 - `GET /api/v1/products/recommendations/`, based on earlier orders, the wishlist and the cart, and filled up
   with popular products.
+- `GET /api/v1/reports/sales/` for staff: revenue, orders, refunds and best sellers of a period.
+- `/health/ready/` tells whether the database and Redis can be reached.
+- `populate_shop` also creates past orders and reviews. `--no-orders` leaves them out.
 
 ### Fixed
 

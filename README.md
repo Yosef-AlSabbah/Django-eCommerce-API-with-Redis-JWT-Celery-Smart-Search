@@ -52,6 +52,7 @@ command, and needs no paid service to try out.
 
 - Interactive documentation generated from the code (OpenAPI 3)
 - One response format for results, errors and pagination
+- Sales reports for staff, health checks for load balancers, and demo data
 - Request throttling, background tasks, scheduled tasks and an admin site
 
 ## Quick start
@@ -65,7 +66,7 @@ cp .env.example .env
 docker compose up -d --build --wait
 ```
 
-Add sample products and an administrator (`admin@admin.com`, password `admin`):
+Add sample products with orders and reviews, and an administrator (`admin@admin.com`, password `admin`):
 
 ```bash
 docker compose exec web python manage.py populate_shop
@@ -101,6 +102,8 @@ every endpoint and field. The main ones are:
 | Coupons | `/api/v1/coupon/`, `/api/v1/coupon/apply-coupon/` |
 | Addresses | `/api/v1/addresses/` |
 | Orders | `/api/v1/orders/`, `/api/v1/orders/<id>/cancel/`, `/api/v1/orders/<id>/refund/` |
+| Sales report (staff) | `/api/v1/reports/sales/?start=2025-01-01&period=month` |
+| Health | `/health/live/`, `/health/ready/` |
 | Payments | `/payment/process/<order_id>/`, `/payment/verify/` |
 | Shipping | `/shipping/cities/`, `/shipping/calculate-cost/` |
 | Chat | `/api/v1/chat/<product_id>/` |

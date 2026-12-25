@@ -131,7 +131,8 @@ class Order(models.Model):
         """
         self.subtotal = self.get_total_cost_before_discount()
         self.discount_amount = self.get_discount()
-        total = self.subtotal - self.discount_amount + self.shipping_cost + self.tax_amount
+        # A new order still has the default 0.0, which is not a Decimal.
+        total = self.subtotal - self.discount_amount + Decimal(self.shipping_cost) + Decimal(self.tax_amount)
         self.total_payable = total
         return self.total_payable
 
