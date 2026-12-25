@@ -1,6 +1,6 @@
 # Django eCommerce API
 
-[![CI](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/actions/workflows/django.yml/badge.svg?branch=master)](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/actions/workflows/django.yml)
+[![CI](https://github.com/Yosef-AlSabbah/hypex-commerce-api/actions/workflows/django.yml/badge.svg?branch=master)](https://github.com/Yosef-AlSabbah/hypex-commerce-api/actions/workflows/django.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 ![Python 3.12 to 3.15](https://img.shields.io/badge/python-3.12%20to%203.15-blue.svg)
 ![Django 6.0](https://img.shields.io/badge/django-6.0-0C4B33.svg)
@@ -60,8 +60,8 @@ command, and needs no paid service to try out.
 You need [Docker](https://docs.docker.com/get-docker/) with Compose.
 
 ```bash
-git clone https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search.git
-cd Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search
+git clone https://github.com/Yosef-AlSabbah/hypex-commerce-api.git
+cd hypex-commerce-api
 cp .env.example .env
 docker compose up -d --build --wait
 ```
@@ -282,7 +282,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for ideas, and [CHANGELOG.md](CHANGELOG.m
 
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, the checks and the
 rules, and issues labelled
-[good first issue](https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/labels/good%20first%20issue)
+[good first issue](https://github.com/Yosef-AlSabbah/hypex-commerce-api/labels/good%20first%20issue)
 are a good place to start. Please follow the [code of conduct](CODE_OF_CONDUCT.md), and report security
 problems [privately](SECURITY.md).
 

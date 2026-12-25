@@ -128,7 +128,7 @@ For answers to common questions about this code of conduct, see the FAQ at
 [https://www.contributor-covenant.org/faq][faq]. Translations are available
 at [https://www.contributor-covenant.org/translations][translations].
 
-[report]: https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/security/advisories/new
+[report]: https://github.com/Yosef-AlSabbah/hypex-commerce-api/security/advisories/new
 [github report]: https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam
 [homepage]: https://www.contributor-covenant.org
 [v2.1]: https://www.contributor-covenant.org/version/2/1/code_of_conduct.html
