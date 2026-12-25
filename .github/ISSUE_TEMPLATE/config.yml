@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.
+  - name: Get help
+    url: https://github.com/Yosef-AlSabbah/Django-eCommerce-API-with-Redis-JWT-Celery-Smart-Search/blob/master/SUPPORT.md
+    about: Where to look first, and how to ask a question.

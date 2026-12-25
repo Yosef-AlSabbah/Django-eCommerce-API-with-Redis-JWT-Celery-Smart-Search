@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- A new README, contributing guide, code of conduct, security policy, support page, and templates for
+  issues and pull requests.
 - `docker-compose.dev.yml` with automatic reload and development tools.
 - `/health/live/` for container health checks.
 - Settings for integrations that the code read but no setting provided: `ZIBAL_MERCHANT_ID`,
